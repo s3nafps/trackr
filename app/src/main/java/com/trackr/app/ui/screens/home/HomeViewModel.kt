@@ -11,6 +11,7 @@ import com.trackr.app.domain.model.Genre
 import com.trackr.app.domain.model.ListEntry
 import com.trackr.app.domain.model.ListStatus
 import com.trackr.app.domain.model.Load
+import com.trackr.app.domain.model.MediaDetail
 import com.trackr.app.domain.model.MediaItem
 import com.trackr.app.domain.model.MediaPage
 import com.trackr.app.domain.model.MediaType
@@ -54,8 +55,10 @@ data class HomeUiState(
     val discoverFilter: SearchFilter = SearchFilter.ALL,
     val discoverGenre: Genre? = null,
     val forYou: ForYouRow = ForYouRow(),
+    val releases: Load<List<MediaItem>> = Load.Loading,
     val continueWatching: List<ListEntry> = emptyList(),
     /** Season episode counts per entry key, for "S2 · E5" on Continue Watching. */
+    val aired: Map<String, Int> = emptyMap(),
     val seasons: Map<String, List<Int>> = emptyMap(),
     val listKeys: Set<String> = emptySet(),
     val streak: Int = 0,
@@ -82,8 +85,8 @@ class HomeViewModel @Inject constructor(
     private val sections: Map<HomeSection, Paginator> = HomeSection.entries.associateWith { s ->
         paginator { page, force ->
             when (s) {
-                HomeSection.MOVIES -> media.trending(MediaType.MOVIE, page, force)
-                HomeSection.TV -> media.trending(MediaType.TV, page, force)
+                HomeSection.MOVIES -> media.newReleases(MediaType.MOVIE, page, force)
+                HomeSection.TV -> media.newReleases(MediaType.TV, page, force)
                 HomeSection.ANIME -> media.trending(MediaType.ANIME, page, force)
                 HomeSection.AIRING -> MediaPage(media.airingThisWeek(force), hasMore = false)
             }
@@ -120,6 +123,34 @@ class HomeViewModel @Inject constructor(
                 emit(seeds to Load.Success(recs))
             }
 
+    // Release visibility follows library membership, independently of notification eligibility.
+    private val releaseSchedule = combine(
+        lists.entries.map { entries -> entries.filter { it.mediaType != MediaType.MOVIE }
+            .map { Triple(it.source, it.externalId, it.mediaType) }.toSet() }.distinctUntilChanged(),
+        forYouReload,
+    ) { titles, reload -> titles to reload.second }.transformLatest { (titles, force) ->
+        emit(Load.Loading)
+        val now = java.time.ZonedDateTime.now()
+        val releases = mutableListOf<MediaItem>()
+        var incomplete = false
+        for (batch in titles.chunked(3)) {
+            val results = coroutineScope {
+                batch.map { (source, id, type) -> async {
+                    try { media.detail(source, id, type, force).item }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                } }.awaitAll()
+            }
+            incomplete = incomplete || results.any { it == null }
+            releases += results.filterNotNull().filter { item ->
+                val at = item.airingAtEpoch ?: return@filter false
+                if (item.airingDateOnly) java.time.Instant.ofEpochSecond(at).atZone(now.zone).toLocalDate() >= now.toLocalDate()
+                else at >= now.toEpochSecond()
+            }
+        }
+        emit(Load.Success(releases.sortedBy { it.airingAtEpoch }, stale = incomplete))
+    }
+
     private val discoverOptions = combine(discoverFilter, discoverGenre) { f, g -> f to g }
 
     val state: StateFlow<HomeUiState> = combine(
@@ -136,12 +167,13 @@ class HomeViewModel @Inject constructor(
                 because = seeds.map { it.title },
                 loading = recs is Load.Loading && seeds.isNotEmpty(),
             ),
-            continueWatching = entries.filter { it.status == ListStatus.WATCHING }.sortedByDescending { it.updatedAt },
+            continueWatching = entries.filter { it.status == ListStatus.WATCHING }.map { it.withAiredTotal(meta[it.key]?.airedEpisodes) }.sortedByDescending { it.updatedAt },
+            aired = meta.mapNotNull { (key, m) -> m.airedEpisodes?.let { key to it } }.toMap(),
             seasons = meta.mapValues { it.value.seasonEpisodes }.filterValues { it.isNotEmpty() },
             listKeys = listKeys,
             streak = computeStreak(entries.map { it.updatedAt }),
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+    }.combine(releaseSchedule) { home, releases -> home.copy(releases = releases) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     // Sections load in parallel and each one appears as soon as it is ready.
     init { sections.values.forEach { it.loadMore() } }
@@ -176,8 +208,8 @@ class HomeViewModel @Inject constructor(
         discover.reset()
     }
 
-    /** Season sizes of [item], so the sheet can offer progress by season (see [MediaRepository.seasonsOf]). */
-    suspend fun seasonsFor(item: MediaItem): List<Int> = media.seasonsOf(item)
+    /** Season sizes of [item], so the sheet can offer progress by season (see [MediaRepository.trackingDetail]). */
+    suspend fun trackingDetail(item: MediaItem): MediaDetail? = media.trackingDetail(item)
 
     /** Adds [item] with the status, rating and progress picked in the sheet. */
     fun track(item: MediaItem, status: ListStatus, rating: Int?, progress: Int) {

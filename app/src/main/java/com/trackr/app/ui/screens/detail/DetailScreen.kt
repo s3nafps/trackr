@@ -166,6 +166,7 @@ fun DetailScreen(
             title = detail.item.title, initial = state.entry, totalEpisodes = detail.item.totalEpisodes,
             showProgress = detail.item.type != MediaType.MOVIE,
             seasons = SeasonProgress.regular(detail.seasons),
+            isTv = detail.item.type == MediaType.TV, aired = detail.airedEpisodes,
             onDismiss = { showSheet = false },
             onSave = { s, r, p ->
                 vm.save(s, r, p); showSheet = false
@@ -269,7 +270,7 @@ fun DetailContent(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Filled.Bookmark, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.surface)
                         Text(
-                            entry?.let { it.status.label + (it.rating?.let { r -> " · $r/10" } ?: "") } ?: "Add to List",
+                            entry?.let { (if (it.isCaughtUp(detail.airedEpisodes)) "Caught up" else it.status.label) + (it.rating?.let { r -> " · $r/10" } ?: "") } ?: "Add to List",
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.surface,
                         )
                     }
@@ -333,7 +334,8 @@ fun DetailContent(
             }
             if (entry != null && item.type != MediaType.MOVIE) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StatusBadge(entry.status)
+                    if (entry.isCaughtUp(detail.airedEpisodes)) Text("Caught up", style = MaterialTheme.typography.labelMedium)
+                    else StatusBadge(entry.status)
                     Text(
                         SeasonProgress.label(entry.progress, entry.totalEpisodes, SeasonProgress.regular(detail.seasons)),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -1,5 +1,9 @@
 package com.trackr.app.ui.screens.auth
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,45 +33,46 @@ import com.trackr.app.ui.components.BrandLogo
 fun LoginScreen(state: AuthUiState, onGoogle: (android.content.Context) -> Unit) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
-    Column(
-        Modifier.fillMaxSize().background(cs.background)
-            .statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.weight(1f))
-        BrandLogo(72.dp)
-        Spacer(Modifier.height(24.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text("Trackr", style = MaterialTheme.typography.displayLarge)
-            Text(".", style = MaterialTheme.typography.displayLarge, color = cs.primary)
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Track everything you watch.\nShare it with friends.",
-            style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(20.dp))
-        Text("Movies  ·  TV  ·  Anime", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
-        Spacer(Modifier.weight(1.4f))
-        state.error?.let {
-            Text(it, color = cs.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
-        }
-        Button(
-            onClick = { onGoogle(context) },
-            enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            shape = MaterialTheme.shapes.small,
-            colors = ButtonDefaults.buttonColors(containerColor = cs.onSurface, contentColor = cs.surface),
+    BoxWithConstraints(Modifier.fillMaxSize().background(cs.background).statusBarsPadding().navigationBarsPadding()) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (state.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = cs.surface)
-            else Text("Continue with Google", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.weight(1f))
+            BrandLogo(72.dp)
+            Spacer(Modifier.height(24.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("Trackr", style = MaterialTheme.typography.displayLarge)
+                Text(".", style = MaterialTheme.typography.displayLarge, color = cs.primary)
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Track everything you watch.\nShare it with friends.",
+                style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(20.dp))
+            Text("Movies  ·  TV  ·  Anime", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            Spacer(Modifier.weight(1.4f))
+            state.error?.let {
+                Text(it, color = cs.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(12.dp))
+            }
+            Button(
+                onClick = { onGoogle(context) },
+                enabled = !state.busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = MaterialTheme.shapes.small,
+                colors = ButtonDefaults.buttonColors(containerColor = cs.onSurface, contentColor = cs.surface),
+            ) {
+                if (state.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = cs.surface)
+                else Text("Continue with Google", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(
+                "Data provided by TMDB & AniList.",
+                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(24.dp))
         }
-        Spacer(Modifier.height(20.dp))
-        Text(
-            "Data provided by TMDB & AniList.",
-            style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(24.dp))
     }
 }

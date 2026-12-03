@@ -14,6 +14,7 @@ import com.trackr.app.data.sync.SyncScheduler
 import com.trackr.app.domain.model.ListEntry
 import com.trackr.app.domain.model.ListStatus
 import com.trackr.app.domain.util.AiredProgress
+import com.trackr.app.domain.model.MediaType
 import com.trackr.app.domain.model.MediaItem
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
@@ -159,20 +160,21 @@ class ListRepository @Inject constructor(
     }
 
     /**
-     * "+1 episode": auto-completes at the last episode, and moves Plan/Dropped to Watching. [aired] (the episodes out so
+     * "+1 episode" keeps TV shows in Watching between seasons. Other media complete at their known total. [aired] (the episodes out so
      * far, when known) caps it: an announced episode can't be marked watched before it airs.
      */
     suspend fun incrementProgress(entry: ListEntry, aired: Int? = null) {
-        val total = entry.totalEpisodes
+        val current = entry.withAiredTotal(aired)
+        val total = current.totalEpisodes
         val ceiling = AiredProgress.ceiling(total, aired)
         if (ceiling != null && entry.progress >= ceiling) return
         val next = entry.progress + 1
         val status = when {
-            total != null && next >= total -> ListStatus.COMPLETED
+            entry.mediaType != MediaType.TV && total != null && next >= total -> ListStatus.COMPLETED
             entry.status == ListStatus.COMPLETED -> ListStatus.COMPLETED
             else -> ListStatus.WATCHING
         }
-        update(entry, status = status, progress = next)
+        update(current, status = status, progress = next)
     }
 
     suspend fun remove(entry: ListEntry) {

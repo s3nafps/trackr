@@ -112,9 +112,15 @@ object TmdbMapper {
             d.releaseDates?.results?.firstOrNull { it.country == "US" }?.releaseDates
                 ?.firstOrNull { it.certification.isNotBlank() }?.certification
         } else d.contentRatings?.results?.firstOrNull { it.country == "US" }?.rating?.takeIf { it.isNotBlank() }
+        val announcedSeason = if (!isMovie && d.nextEpisodeToAir?.airDate?.let(::localNineAm) == null)
+            d.seasons.filter { it.seasonNumber > 0 && it.airDate != null && it.airDate >= today.toString() }
+                .filter { localNineAm(requireNotNull(it.airDate)) != null }.minByOrNull { requireNotNull(it.airDate) }
+        else null
         val (airingEpisode, airingAt) = if (isMovie) {
             val date = d.releaseDate?.takeIf { r -> runCatching { !LocalDate.parse(r).isBefore(today) }.getOrDefault(false) }
             null to date?.let { localNineAm(it) }
+        } else if (announcedSeason != null) {
+            1 to localNineAm(requireNotNull(announcedSeason.airDate))
         } else {
             d.nextEpisodeToAir?.let { n -> n.episodeNumber to n.airDate?.let { localNineAm(it) } } ?: (null to null)
         }
@@ -133,7 +139,7 @@ object TmdbMapper {
             runtimeMinutes = runtime?.takeIf { it > 0 },
             subtitle = d.networks.firstOrNull()?.name,
             airingEpisode = airingEpisode.takeIf { airingAt != null },
-            airingSeason = d.nextEpisodeToAir?.seasonNumber.takeIf { !isMovie && airingAt != null && airingEpisode != null },
+            airingSeason = announcedSeason?.seasonNumber ?: d.nextEpisodeToAir?.seasonNumber.takeIf { !isMovie && airingAt != null && airingEpisode != null },
             airingAtEpoch = airingAt,
             airingDateOnly = airingAt != null,
         )

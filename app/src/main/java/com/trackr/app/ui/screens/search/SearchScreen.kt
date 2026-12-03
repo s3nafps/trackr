@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trackr.app.data.repository.SearchFilter
 import com.trackr.app.domain.model.Genre
 import com.trackr.app.domain.model.ListStatus
+import com.trackr.app.domain.model.MediaDetail
 import com.trackr.app.domain.model.MediaItem
 import com.trackr.app.domain.util.PageState
 import com.trackr.app.ui.components.CountBadge
@@ -67,7 +68,7 @@ import com.trackr.app.ui.components.MediaResultCard
 import com.trackr.app.ui.components.OfflineNote
 import com.trackr.app.ui.components.PagingFooter
 import com.trackr.app.ui.components.rememberNotificationPermission
-import com.trackr.app.ui.components.TrackSheet
+import com.trackr.app.ui.components.BrowseTrackSheet
 import com.trackr.app.ui.components.TrackrChip
 import com.trackr.app.ui.components.CollapsedTitleBar
 import com.trackr.app.ui.components.PageHeader
@@ -94,7 +95,7 @@ fun SearchScreen(
                 if (status == ListStatus.WATCHING) ensureNotifications {}
             },
             vm::markCompleted, vm::retry, vm::loadMoreResults, vm::loadMoreSuggestions,
-            seasonsFor = vm::seasonsFor,
+            trackingDetail = vm::trackingDetail,
         ),
         onOpenDetail, onOpenProfile,
     )
@@ -113,7 +114,7 @@ class SearchActions(
     val loadMoreResults: () -> Unit,
     val loadMoreSuggestions: () -> Unit,
     /** Season sizes of a TV show, to pick progress by season in the status sheet. */
-    val seasonsFor: suspend (MediaItem) -> List<Int> = { emptyList() },
+    val trackingDetail: suspend (MediaItem) -> MediaDetail? = { null },
 )
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -214,14 +215,10 @@ fun SearchContent(
         CollapsedTitleBar(collapse.fraction, "Search", avatarUrl, onOpenProfile)
     }
     tracking?.let { item ->
-        // The title's seasons arrive a moment after the sheet opens; until then it just counts episodes.
-        var seasons by remember(item.key) { mutableStateOf(emptyList<Int>()) }
-        LaunchedEffect(item.key) { seasons = vm.seasonsFor(item) }
-        TrackSheet(
-            item, state.entries[item.key], onDismiss = { tracking = null },
-            onSave = { status, rating, progress -> vm.track(item, status, rating, progress); tracking = null },
-            seasons = seasons,
-        )
+        BrowseTrackSheet(item, state.entries[item.key], vm.trackingDetail, onDismiss = { tracking = null }) { title, status, rating, progress ->
+            vm.track(title, status, rating, progress)
+            tracking = null
+        }
     }
 }
 

@@ -34,7 +34,9 @@ class ListHistoryTest {
     @Test fun `episodes, a rewatch and a correction land in the history`() = runTest {
         repo.save(show, ListStatus.WATCHING, null, 1)
         repo.incrementProgress(entry())
-        repo.incrementProgress(entry()) // completes at 3
+        repo.incrementProgress(entry()) // caught up at 3
+        assertEquals(ListStatus.WATCHING, entry().status)
+        repo.update(entry(), status = ListStatus.COMPLETED)
         assertEquals(ListStatus.COMPLETED, entry().status)
         assertEquals(listOf("watched" to (1 to 1), "watched" to (2 to 2), "watched" to (3 to 3)), lines())
 

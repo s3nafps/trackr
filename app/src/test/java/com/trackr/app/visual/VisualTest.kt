@@ -27,6 +27,11 @@ import com.trackr.app.ui.components.ListRowSkeleton
 import com.trackr.app.ui.components.PosterCarouselSkeleton
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -145,6 +150,36 @@ class VisualTest {
     private fun entry(id: String, title: String, type: MediaType, status: ListStatus, progress: Int, total: Int?) =
         ListEntry(MediaSource.TMDB, id, type, title, null, null, status, 9, progress, total, System.currentTimeMillis())
 
+    @Test fun caughtUpSheet() {
+        var saved: Pair<ListStatus, Int>? = null
+        rule.setContent {
+            TrackrTheme(ThemeMode.DARK) {
+                com.trackr.app.ui.components.TrackSheet(
+                    title = "Severance", initial = null, totalEpisodes = 16, showProgress = true,
+                    isTv = true, aired = 8, seasons = listOf(8, 8), onDismiss = {},
+                    onSave = { status, _, progress -> saved = status to progress },
+                )
+            }
+        }
+        rule.onNodeWithText("Mark as caught up · 8 episodes").performScrollTo().performClick()
+        rule.onNodeWithText("Caught up. This show stays in Watching for future episodes.").assertIsDisplayed()
+        rule.onNode(isDialog()).captureRoboImage("build/outputs/roborazzi/caught_up_sheet.png")
+        rule.onNodeWithText("Save Changes").performScrollTo().performClick()
+        org.junit.Assert.assertEquals(ListStatus.WATCHING to 8, saved)
+    }
+
+    @Test fun updateDialog() {
+        val info = com.trackr.app.data.update.UpdateInfo("2.0.0", "https://github.com/s3nafps/trackr/releases",
+            "https://github.com/s3nafps/trackr/releases/download/v2.0.0/trackr.apk",
+            listOf("See upcoming episodes from your library on Home."), "a".repeat(64))
+        rule.setContent { TrackrTheme(ThemeMode.DARK) {
+            com.trackr.app.ui.components.UpdateDialog(info, onLater = {})
+        } }
+        rule.onNodeWithText("Download update").assertIsDisplayed()
+        rule.onNodeWithText("What's new").assertIsDisplayed()
+        rule.onNode(isDialog()).captureRoboImage("build/outputs/roborazzi/update_dialog.png")
+    }
+
     @Test fun login() = shot("login") { LoginScreen(AuthUiState(), onGoogle = {}) }
 
     @Test fun home() = shot("home") { HomeSample() }
@@ -160,13 +195,14 @@ class VisualTest {
     @Composable private fun HomeSample() {
         HomeContent(
             HomeUiState(
+                releases = com.trackr.app.domain.model.Load.Success(tv.take(2).mapIndexed { i, show -> show.copy(airingAtEpoch = 1800000000L + i * 86400L, airingSeason = 2, airingEpisode = i + 1, airingDateOnly = true) }),
                 sections = mapOf(HomeSection.MOVIES to PageState.of(movies, hasMore = true), HomeSection.TV to PageState.of(tv, hasMore = true), HomeSection.ANIME to PageState.of(anime, hasMore = true), HomeSection.AIRING to PageState.of(airing)),
                 discover = PageState.of(movies + tv + anime, hasMore = true),
                 forYou = ForYouRow(items = tv + movies, because = listOf("Arcane", "Frieren")),
                 continueWatching = listOf(entry("4", "Severance", MediaType.TV, ListStatus.WATCHING, 4, 10), entry("5", "Frieren", MediaType.ANIME, ListStatus.WATCHING, 22, 28)),
                 listKeys = setOf("tmdb:1"), streak = 14,
             ),
-            avatarUrl = null, username = "Alex", onRefresh = {}, onRetry = {}, onLoadMore = {}, onTrack = { _, _, _, _ -> }, onPlusOne = {},
+            avatarUrl = null, onRefresh = {}, onRetry = {}, onLoadMore = {}, onTrack = { _, _, _, _ -> }, onPlusOne = {},
             onDiscoverFilter = {}, onDiscoverGenre = {}, onDiscoverMore = {}, onDiscoverRetry = {}, onOpenDetail = {},
             onOpenEntry = { _, _, _ -> }, onSeeAllWatching = {}, onExplore = {}, onOpenProfile = {},
         )

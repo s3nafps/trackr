@@ -22,6 +22,33 @@ object ApkInstaller {
     private const val KEY_ID = "download_id"
     private const val KEY_SHA256 = "sha256"
 
+    sealed interface Transfer {
+        data object Idle : Transfer
+        data class Downloading(val percent: Int?) : Transfer
+        data object Ready : Transfer
+        data object Failed : Transfer
+    }
+
+    fun status(context: Context, digest: String?): Transfer {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (digest == null || digest.lowercase() != prefs.getString(KEY_SHA256, null)) return Transfer.Idle
+        val id = prefs.getLong(KEY_ID, -1L)
+        val dm = context.getSystemService(DownloadManager::class.java)
+        return dm.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use Transfer.Failed
+            fun number(column: String) = cursor.getLong(cursor.getColumnIndexOrThrow(column))
+            when (number(DownloadManager.COLUMN_STATUS).toInt()) {
+                DownloadManager.STATUS_SUCCESSFUL -> Transfer.Ready
+                DownloadManager.STATUS_FAILED -> Transfer.Failed
+                else -> {
+                    val total = number(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                    val bytes = number(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                    Transfer.Downloading(if (total > 0) (100 * bytes / total).toInt().coerceIn(0, 100) else null)
+                }
+            }
+        } ?: Transfer.Failed
+    }
+
     /** False when the download couldn't start, so the caller can fall back to the browser. */
     fun download(context: Context, url: String, version: String, sha256: String): Boolean = runCatching {
         val name = "trackr-$version.apk"
@@ -41,35 +68,25 @@ object ApkInstaller {
         true
     }.getOrDefault(false)
 
-    /** A download finished: installs it when it's the one this app started and its checksum matches. */
-    fun onDownloadComplete(context: Context, id: Long) {
+    /** Called by the foreground dialog after the user taps Install. Hash off the UI thread. */
+    suspend fun install(context: Context, digest: String): String? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (id < 0 || id != prefs.getLong(KEY_ID, -1L)) return
-        val expected = prefs.getString(KEY_SHA256, null) ?: return
+        if (prefs.getString(KEY_SHA256, null) != digest.lowercase()) return "Download the update again."
+        val id = prefs.getLong(KEY_ID, -1L)
         val dm = context.getSystemService(DownloadManager::class.java)
-        val ready = dm.query(DownloadManager.Query().setFilterById(id))?.use { c ->
-            c.moveToFirst() &&
-                c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)) == TITLE &&
-                c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL
-        } == true
-        if (!ready) return
-        val uri = dm.getUriForDownloadedFile(id) ?: return
-        if (sha256Of(context, uri) != expected) {
-            // Not the file GitHub published: drop it rather than offer it to the installer.
+        val uri = dm.getUriForDownloadedFile(id) ?: return "The download is unavailable."
+        val verified = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { sha256Of(context, uri) == digest.lowercase() }
+        if (!verified) {
             dm.remove(id)
-            prefs.edit().remove(KEY_ID).remove(KEY_SHA256).apply()
-            return
+            return "The file could not be verified. Download it again."
         }
         if (!context.packageManager.canRequestPackageInstalls()) {
-            val settings = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-            context.startActivity(settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
+            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+            return "Allow installs from Trackr, then return and tap Install."
         }
-        prefs.edit().remove(KEY_ID).remove(KEY_SHA256).apply()
-        val install = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, APK_TYPE)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(install)
+        context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, APK_TYPE)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        return null
     }
 
     /** The file's SHA-256 in lowercase hex, or null when it can't be read. */

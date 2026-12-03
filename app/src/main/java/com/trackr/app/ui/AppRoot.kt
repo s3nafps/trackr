@@ -43,7 +43,7 @@ fun AppRoot(
         NotificationOnboarding(onDone = onboarding::done)
     } else {
         // One dialog at a time: an update offer waits until the notification prompt is answered.
-        update.available?.let { UpdateDialog(it, onDownload = updates::downloadStarted, onLater = updates::later) }
+        update.available?.let { UpdateDialog(it, onLater = updates::later) }
     }
     state.unsyncedOnSignOut?.let { pending ->
         UnsyncedSignOutDialog(pending, onSignOutAnyway = { vm.signOut(force = true) }, onStay = vm::keepSignedIn)

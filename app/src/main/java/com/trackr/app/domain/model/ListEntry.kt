@@ -25,6 +25,15 @@ data class ListEntry(
     val fraction: Float
         get() = if (totalEpisodes != null && totalEpisodes > 0) (progress.toFloat() / totalEpisodes).coerceIn(0f, 1f) else 0f
 
+    /** A TV series can outgrow the episode total saved when it was first tracked. */
+    fun withAiredTotal(aired: Int?): ListEntry =
+        if (mediaType == MediaType.TV && totalEpisodes != null && aired != null && aired > totalEpisodes)
+            copy(totalEpisodes = aired)
+        else this
+
+    fun isCaughtUp(aired: Int?): Boolean = mediaType == MediaType.TV && status == ListStatus.WATCHING &&
+        progress > 0 && (aired ?: totalEpisodes)?.let { progress >= it } == true
+
     companion object {
         const val COMPLETED_DATE_UNKNOWN = 0L
     }

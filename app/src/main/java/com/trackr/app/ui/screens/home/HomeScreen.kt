@@ -1,5 +1,9 @@
 package com.trackr.app.ui.screens.home
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import com.trackr.app.domain.model.Load
+import com.trackr.app.ui.components.PosterImage
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Movie
@@ -49,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trackr.app.data.repository.SearchFilter
 import com.trackr.app.domain.model.Genre
 import com.trackr.app.domain.model.ListStatus
+import com.trackr.app.domain.model.MediaDetail
 import com.trackr.app.domain.model.MediaItem
 import com.trackr.app.domain.model.MediaType
 import com.trackr.app.domain.util.PageState
@@ -63,24 +67,17 @@ import com.trackr.app.ui.components.PosterCard
 import com.trackr.app.ui.components.PosterCarouselSkeleton
 import com.trackr.app.ui.components.rememberNotificationPermission
 import com.trackr.app.ui.components.SectionHeader
-import com.trackr.app.ui.components.TrackSheet
+import com.trackr.app.ui.components.BrowseTrackSheet
 import com.trackr.app.ui.components.TrackrChip
 import com.trackr.app.ui.components.CollapsedTitleBar
 import com.trackr.app.ui.components.PageHeader
 import com.trackr.app.ui.components.barCollapse
 import com.trackr.app.ui.components.metaLine
-import java.util.Calendar
 
 private val CarouselPadding = PaddingValues(horizontal = 16.dp)
 private val SectionGap = 20.dp
 /** A 148dp-wide poster at 2:3, the height of carousel cards without their captions. */
 private val PosterHeight = 222.dp
-
-private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-    in 5..11 -> "Good morning"
-    in 12..17 -> "Good afternoon"
-    else -> "Good evening"
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,7 +92,7 @@ fun HomeScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val ensureNotifications = rememberNotificationPermission {}
     HomeContent(
-        state, LocalProfile.current?.avatarUrl, LocalProfile.current?.username,
+        state, LocalProfile.current?.avatarUrl,
         onRefresh = vm::refresh, onRetry = vm::retry, onLoadMore = vm::loadMore,
         onTrack = { item, status, rating, progress ->
             vm.track(item, status, rating, progress)
@@ -106,7 +103,7 @@ fun HomeScreen(
         onDiscoverFilter = vm::setDiscoverFilter, onDiscoverGenre = vm::setDiscoverGenre, onDiscoverMore = vm::discoverMore, onDiscoverRetry = vm::retryDiscover,
         onOpenDetail = onOpenDetail, onOpenEntry = onOpenEntry, onSeeAllWatching = onSeeAllWatching,
         onExplore = onExplore, onOpenProfile = onOpenProfile,
-        seasonsFor = vm::seasonsFor,
+        trackingDetail = vm::trackingDetail,
     )
 }
 
@@ -115,7 +112,6 @@ fun HomeScreen(
 fun HomeContent(
     state: HomeUiState,
     avatarUrl: String?,
-    username: String?,
     onRefresh: () -> Unit,
     onRetry: (HomeSection) -> Unit,
     onLoadMore: (HomeSection) -> Unit,
@@ -133,7 +129,7 @@ fun HomeContent(
     /** When true, the list starts scrolled so previews can show the compact title. */
     collapsed: Boolean = false,
     /** Season sizes of a TV show, to pick progress by season in the status sheet. */
-    seasonsFor: suspend (MediaItem) -> List<Int> = { emptyList() },
+    trackingDetail: suspend (MediaItem) -> MediaDetail? = { null },
 ) {
     val columns = maxOf(3, (LocalConfiguration.current.screenWidthDp - 20) / 116)
     val discoverRows = remember(state.discover.items, columns) { state.discover.items.chunked(columns) }
@@ -142,15 +138,15 @@ fun HomeContent(
     val onAdd: (MediaItem) -> Unit = { tracking = it }
     val listState = rememberLazyListState(if (collapsed) 4 else 0)
     val collapse = listState.barCollapse()
-    val greet = buildString { append(greeting()); username?.let { append(", $it") } }
+
     Box(Modifier.fillMaxSize()) {
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize().statusBarsPadding()) {
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
-                item("greeting") {
+                item("header") {
                     PageHeader(
-                        greet,
+                        "Trackr",
                         Modifier.graphicsLayer { alpha = 1f - collapse },
-                        eyebrow = "WELCOME BACK",
+
                         avatarUrl = avatarUrl,
                         onAvatarClick = onOpenProfile,
                         actions = {
@@ -169,6 +165,15 @@ fun HomeContent(
 
                 if (state.offline) item("offline") { OfflineNote(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
 
+                item("library-releases") {
+                    LibraryReleases(state.releases, onOpenDetail, onRefresh)
+                }
+                item("movies") {
+                    PosterSection("New movies", Icons.Outlined.Movie, "Browse movies", { onExplore(MediaType.MOVIE) }, state.section(HomeSection.MOVIES), state.listKeys, { onRetry(HomeSection.MOVIES) }, { onLoadMore(HomeSection.MOVIES) }, onOpenDetail, onAdd)
+                }
+                item("tv") {
+                    PosterSection("New TV shows", Icons.Outlined.Tv, "Browse TV", { onExplore(MediaType.TV) }, state.section(HomeSection.TV), state.listKeys, { onRetry(HomeSection.TV) }, { onLoadMore(HomeSection.TV) }, onOpenDetail, onAdd)
+                }
                 if (state.continueWatching.isNotEmpty()) {
                     item("continue") {
                         Column(Modifier.padding(top = SectionGap), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -177,7 +182,7 @@ fun HomeContent(
                                 items(state.continueWatching, key = { it.key }) { e ->
                                     ContinueWatchingCard(
                                         e, onClick = { onOpenEntry(e.source.key, e.mediaType.key, e.externalId) }, onPlusOne = { onPlusOne(e) },
-                                        seasons = state.seasons[e.key].orEmpty(),
+                                        seasons = state.seasons[e.key].orEmpty(), aired = state.aired[e.key],
                                     )
                                 }
                             }
@@ -210,14 +215,8 @@ fun HomeContent(
                     }
                 }
 
-                item("movies") {
-                    PosterSection("Trending Movies", Icons.Outlined.Movie, "Explore", { onExplore(MediaType.MOVIE) }, state.section(HomeSection.MOVIES), state.listKeys, { onRetry(HomeSection.MOVIES) }, { onLoadMore(HomeSection.MOVIES) }, onOpenDetail, onAdd)
-                }
-                item("tv") {
-                    PosterSection("Trending TV Shows", Icons.Outlined.Tv, "See all", { onExplore(MediaType.TV) }, state.section(HomeSection.TV), state.listKeys, { onRetry(HomeSection.TV) }, { onLoadMore(HomeSection.TV) }, onOpenDetail, onAdd)
-                }
                 item("anime") {
-                    PosterSection("Trending Anime", Icons.Outlined.AutoAwesome, "See ranking", { onExplore(MediaType.ANIME) }, state.section(HomeSection.ANIME), state.listKeys, { onRetry(HomeSection.ANIME) }, { onLoadMore(HomeSection.ANIME) }, onOpenDetail, onAdd)
+                    PosterSection("Trending Anime", Icons.Outlined.Movie, "Browse anime", { onExplore(MediaType.ANIME) }, state.section(HomeSection.ANIME), state.listKeys, { onRetry(HomeSection.ANIME) }, { onLoadMore(HomeSection.ANIME) }, onOpenDetail, onAdd)
                 }
 
                 item("airing") {
@@ -244,17 +243,13 @@ fun HomeContent(
                 discoverFeed(state, discoverRows, columns, onDiscoverFilter, onDiscoverGenre, onDiscoverMore, onDiscoverRetry, onOpenDetail, onAdd)
             }
         }
-        CollapsedTitleBar(collapse, greet, avatarUrl, onOpenProfile)
+        CollapsedTitleBar(collapse, "Home", avatarUrl, onOpenProfile)
     }
     tracking?.let { item ->
-        // The title's seasons arrive a moment after the sheet opens; until then it just counts episodes.
-        var seasons by remember(item.key) { mutableStateOf(emptyList<Int>()) }
-        LaunchedEffect(item.key) { seasons = seasonsFor(item) }
-        TrackSheet(
-            item, entry = null, onDismiss = { tracking = null },
-            onSave = { status, rating, progress -> onTrack(item, status, rating, progress); tracking = null },
-            seasons = seasons,
-        )
+        BrowseTrackSheet(item, null, trackingDetail, onDismiss = { tracking = null }) { title, status, rating, progress ->
+            onTrack(title, status, rating, progress)
+            tracking = null
+        }
     }
 }
 
@@ -339,4 +334,42 @@ private fun MediaPoster(item: MediaItem, inList: Boolean, onOpen: (MediaItem) ->
         onToggleList = { if (inList) onOpen(item) else onAdd(item) },
         onClick = { onOpen(item) },
     )
+}
+
+@Composable
+private fun LibraryReleases(schedule: Load<List<MediaItem>>, onOpen: (MediaItem) -> Unit, retry: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Next from your library", style = MaterialTheme.typography.headlineSmall)
+        when (schedule) {
+            Load.Loading -> Text("Checking release dates…")
+            is Load.Failure -> ErrorState(schedule.message, retry)
+            is Load.Success -> {
+                if (schedule.stale) ErrorState("Some release dates couldn't be checked.", retry)
+                else if (schedule.data.isEmpty()) Text("No confirmed release dates in your library yet.")
+                schedule.data.take(3).forEachIndexed { index, item ->
+                    val at = java.time.Instant.ofEpochSecond(requireNotNull(item.airingAtEpoch))
+                        .atZone(java.time.ZoneId.systemDefault())
+                    val date = at.format(java.time.format.DateTimeFormatter.ofPattern(
+                        if (item.airingDateOnly) "EEE, d MMM yyyy" else "EEE, d MMM yyyy · HH:mm"))
+                    val episode = when {
+                        item.airingSeason != null && item.airingEpisode == 1 -> "Season ${item.airingSeason} premiere"
+                        item.airingSeason != null && item.airingEpisode != null -> "S${item.airingSeason} · E${item.airingEpisode}"
+                        item.airingEpisode != null -> "Episode ${item.airingEpisode}"
+                        else -> "Upcoming release"
+                    }
+                    Column(Modifier.fillMaxWidth().clickable { onOpen(item) }) {
+                        if (index == 0) PosterImage(item.backdropUrl ?: item.posterUrl, Modifier.fillMaxWidth(), aspect = 2.2f)
+                        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            if (index > 0) PosterImage(item.posterUrl, Modifier.width(44.dp))
+                            Column {
+                                Text(item.title, style = MaterialTheme.typography.titleMedium)
+                                Text("$episode · $date", style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

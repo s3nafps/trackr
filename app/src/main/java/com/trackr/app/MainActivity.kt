@@ -69,6 +69,11 @@ class MainActivity : ComponentActivity() {
         showUpdateIfAsked(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        updates.onOpen()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)

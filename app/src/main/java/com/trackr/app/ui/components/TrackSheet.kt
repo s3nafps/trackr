@@ -32,6 +32,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import com.trackr.app.domain.model.MediaDetail
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,6 +72,8 @@ fun TrackSheet(
     onDismiss: () -> Unit,
     onSave: (status: ListStatus, rating: Int?, progress: Int) -> Unit,
     onRemove: (() -> Unit)? = null,
+    isTv: Boolean = initial?.mediaType == MediaType.TV,
+    aired: Int? = null,
     /** Episode counts of a TV show's seasons: with more than one, progress is picked as season + episode. */
     seasons: List<Int> = emptyList(),
 ) {
@@ -112,6 +117,20 @@ fun TrackSheet(
                     },
                     textColor = { it.color() },
                 )
+                if (isTv) {
+                    val caughtUp = status == ListStatus.WATCHING && progress > 0 &&
+                        (aired ?: totalEpisodes)?.let { progress >= it } == true
+                    Text(
+                        if (caughtUp) "Caught up. This show stays in Watching for future episodes."
+                        else "Keep following between seasons with Watching. Choose Completed when you’re finished with the series.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (aired != null && aired > 0 && !caughtUp && progress <= aired) {
+                        TextButton(onClick = { status = ListStatus.WATCHING; progress = aired }) {
+                            Text("Mark as caught up · $aired episodes")
+                        }
+                    }
+                }
             }
 
             Column(
@@ -201,9 +220,10 @@ fun TrackSheet(
     onDismiss: () -> Unit,
     onSave: (status: ListStatus, rating: Int?, progress: Int) -> Unit,
     seasons: List<Int> = emptyList(),
+    aired: Int? = null,
 ) = TrackSheet(
-    title = item.title, initial = entry, totalEpisodes = entry?.totalEpisodes ?: item.totalEpisodes,
-    showProgress = item.type != MediaType.MOVIE, onDismiss = onDismiss, onSave = onSave, seasons = seasons,
+    title = item.title, initial = entry, totalEpisodes = item.totalEpisodes ?: entry?.totalEpisodes,
+    aired = aired, isTv = item.type == MediaType.TV, showProgress = item.type != MediaType.MOVIE, onDismiss = onDismiss, onSave = onSave, seasons = seasons,
 )
 
 /**
@@ -264,4 +284,17 @@ fun Stepper(value: Int, onMinus: () -> Unit, onPlus: () -> Unit, modifier: Modif
         Text(value.toString(), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium)
         Box(Modifier.size(44.dp).clickable(onClick = onPlus), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Add, "Increase") }
     }
+}
+
+
+@Composable
+fun BrowseTrackSheet(
+    item: MediaItem, entry: ListEntry?, trackingDetail: suspend (MediaItem) -> MediaDetail?,
+    onDismiss: () -> Unit, onSave: (MediaItem, ListStatus, Int?, Int) -> Unit,
+) {
+    var detail by remember(item.key) { mutableStateOf<MediaDetail?>(null) }
+    LaunchedEffect(item.key) { detail = trackingDetail(item) }
+    val title = detail?.item ?: item
+    TrackSheet(title, entry, onDismiss, { status, rating, progress -> onSave(title, status, rating, progress) },
+        seasons = SeasonProgress.regular(detail?.seasons.orEmpty()), aired = detail?.airedEpisodes)
 }

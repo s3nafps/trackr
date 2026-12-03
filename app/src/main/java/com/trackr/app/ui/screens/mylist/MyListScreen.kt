@@ -214,6 +214,7 @@ fun MyListContent(
                                     TrackrProgressBar(e.fraction, Modifier.align(Alignment.BottomCenter).padding(8.dp))
                                 }
                             }
+                            if (e.isCaughtUp(state.aired[e.key])) Text("Caught up", Modifier.padding(horizontal = 5.dp), style = MaterialTheme.typography.labelSmall)
                             Text(e.title, Modifier.padding(horizontal = 5.dp), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -225,7 +226,7 @@ fun MyListContent(
                         ListEntryCard(
                             e, Modifier.padding(horizontal = 16.dp), onClick = { onOpenEntry(e) }, onPlusOne = { onPlusOne(e) },
                             onEdit = { editing = e.key }, onRemove = { onRemove(e) }, airsIn = state.airsIn[e.key],
-                            seasons = state.seasons[e.key].orEmpty(),
+                            seasons = state.seasons[e.key].orEmpty(), aired = state.aired[e.key],
                         )
                     }
                 }
@@ -246,6 +247,7 @@ fun MyListContent(
             onSave = { s, r, p -> onSave(editEntry, s, r, p); editing = null },
             onRemove = { onRemove(editEntry); editing = null },
             seasons = state.seasons[editEntry.key].orEmpty(),
+            isTv = editEntry.mediaType == MediaType.TV, aired = state.aired[editEntry.key],
         )
     }
 }
@@ -281,6 +283,7 @@ fun ListEntryCard(
     onRemove: () -> Unit,
     airsIn: String? = null,
     seasons: List<Int> = emptyList(),
+    aired: Int? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(
@@ -324,7 +327,8 @@ fun ListEntryCard(
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.weight(1f)) { TrackrProgressBar(e.fraction) }
-                        PlusOneButton(onPlusOne)
+                        if (e.isCaughtUp(aired)) Text("Caught up", style = MaterialTheme.typography.labelMedium)
+                        else PlusOneButton(onPlusOne)
                     }
                 }
             } else {

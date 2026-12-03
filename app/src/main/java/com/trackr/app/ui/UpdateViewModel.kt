@@ -30,7 +30,9 @@ class UpdateViewModel @Inject constructor(private val updates: UpdateRepository)
     private val _state = MutableStateFlow(UpdateUiState())
     val state: StateFlow<UpdateUiState> = _state.asStateFlow()
 
-    init { check(manual = false) }
+    fun onOpen() {
+        if (_state.value.available == null) check(manual = false)
+    }
 
     private var job: Job? = null
 
@@ -46,7 +48,7 @@ class UpdateViewModel @Inject constructor(private val updates: UpdateRepository)
         _state.update { it.copy(checking = true, message = null) }
         job = viewModelScope.launch {
             val result = try {
-                updates.check(manual)
+                if (manual) updates.check(true) else updates.available()?.let { UpdateCheck.Available(it) } ?: UpdateCheck.UpToDate
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -64,13 +66,5 @@ class UpdateViewModel @Inject constructor(private val updates: UpdateRepository)
         }
     }
 
-    /** "Later": hides the dialog, and automatic checks won't offer this version again. */
-    fun later() {
-        val info = _state.value.available ?: return
-        _state.update { it.copy(available = null) }
-        viewModelScope.launch { updates.dismiss(info.version) }
-    }
-
-    /** "Download": the browser takes over; the next automatic check reminds the user if it isn't installed. */
-    fun downloadStarted() = _state.update { it.copy(available = null) }
+    fun later() = _state.update { it.copy(available = null) }
 }

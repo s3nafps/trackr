@@ -109,16 +109,23 @@ class ListRepositoryTest {
         assertEquals(3, dao.get("tmdb", "1")!!.progress)
     }
 
-    @Test fun `plus one moves plan to watching and auto-completes at the end`() = runTest {
+    @Test fun `plus one moves plan to watching and keeps following TV after the season finale`() = runTest {
         repo.save(show, ListStatus.PLAN_TO_WATCH, null, 0)
         repo.incrementProgress(repo.entry(show).first()!!)
         assertEquals(ListStatus.WATCHING, repo.entry(show).first()!!.status)
         repo.incrementProgress(repo.entry(show).first()!!)
         repo.incrementProgress(repo.entry(show).first()!!)
         val done = repo.entry(show).first()!!
-        assertEquals(ListStatus.COMPLETED, done.status); assertEquals(3, done.progress)
-        repo.incrementProgress(done) // no-op past the end
+        assertEquals(ListStatus.WATCHING, done.status); assertEquals(3, done.progress)
+        repo.incrementProgress(done, aired = 3) // no-op while caught up
         assertEquals(3, repo.entry(show).first()!!.progress)
+        assertTrue(done.isCaughtUp(3))
+        assertFalse(done.isCaughtUp(4))
+        repo.incrementProgress(done, aired = 4)
+        val returned = repo.entry(show).first()!!
+        assertEquals(4, returned.progress)
+        assertEquals(4, returned.totalEpisodes)
+        assertEquals(ListStatus.WATCHING, returned.status)
     }
 
     @Test fun `rating is clamped to 1-10`() = runTest {

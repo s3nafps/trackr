@@ -47,6 +47,7 @@ class EndlessBrowsingTest {
     private fun ids(items: List<MediaItem>) = items.map { it.externalId }
 
     private val media = mockk<MediaRepository> {
+        coEvery { newReleases(any(), any(), any()) } answers { page(firstArg<MediaType>().key, secondArg()) }
         coEvery { trending(any(), any(), any()) } answers { page(firstArg<MediaType>().key, secondArg()) }
         coEvery { airingThisWeek(any(), any()) } returns emptyList()
         coEvery { popular(any(), any(), any(), any()) } answers {
@@ -72,6 +73,21 @@ class EndlessBrowsingTest {
         assertEquals(2, vm.state.value.section(HomeSection.TV).items.size)
     }
 
+    @Test fun `library schedule includes titles with notifications off and sorts upcoming episodes`() = runTest(main) {
+        val entry = ListEntry(MediaSource.TMDB, "a", MediaType.TV, "A", null, null, ListStatus.COMPLETED, null, 0, null, 1)
+        every { lists.entries } returns flowOf(listOf(entry, entry.copy(externalId = "b"), entry.copy(externalId = "old")))
+        val future = System.currentTimeMillis() / 1000 + 86400
+        coEvery { media.detail(any(), any(), any(), any(), any()) } answers {
+            val id = secondArg<String>()
+            val time = when (id) { "old" -> 1L; "a" -> future + 3600; else -> future }
+            com.trackr.app.domain.model.MediaDetail(item("show", 1).copy(externalId = id, airingAtEpoch = time))
+        }
+        val vm = HomeViewModel(media, lists, meta)
+        backgroundScope.launch { vm.state.collect {} }
+        val schedule = vm.state.value.releases as com.trackr.app.domain.model.Load.Success
+        assertEquals(listOf("b", "a"), ids(schedule.data))
+    }
+
     @Test fun `the discover feed pages endlessly and restarts when its filter changes`() = runTest(main) {
         val vm = HomeViewModel(media, lists, meta)
         backgroundScope.launch { vm.state.collect {} }
@@ -88,7 +104,7 @@ class EndlessBrowsingTest {
         backgroundScope.launch { vm.state.collect {} }
         vm.loadMore(HomeSection.TV)
         vm.refresh()
-        coVerify { media.trending(MediaType.TV, 1, true) }
+        coVerify { media.newReleases(MediaType.TV, 1, true) }
         assertEquals(listOf("tv1", "tv2"), ids(vm.state.value.section(HomeSection.TV).items))
         coVerify(exactly = 0) { media.popular(any(), any(), any(), any()) }
     }

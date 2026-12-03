@@ -35,6 +35,7 @@ data class MyListUiState(
     /** "Airs in 2d" per entry key, only for titles with a scheduled next drop. */
     val airsIn: Map<String, String> = emptyMap(),
     /** Season episode counts per entry key, for TV progress by season. */
+    val aired: Map<String, Int> = emptyMap(),
     val seasons: Map<String, List<Int>> = emptyMap(),
     val statusCounts: Map<ListStatus, Int> = emptyMap(),
     val typeCounts: Map<MediaType?, Int> = emptyMap(),
@@ -91,8 +92,9 @@ class MyListViewModel @Inject constructor(
         val inStatus = all.filter { it.status == st }
         MyListUiState(
             status = st, type = ty, sort = so, grid = g,
-            items = applyListView(all, st, ty, so, airAt),
+            items = applyListView(all.map { it.withAiredTotal(meta[it.key]?.airedEpisodes) }, st, ty, so, airAt),
             airsIn = airAt.mapNotNull { (k, at) -> airsInLabel(at, now)?.let { k to it } }.toMap(),
+            aired = meta.mapNotNull { (key, m) -> m.airedEpisodes?.let { key to it } }.toMap(),
             seasons = meta.mapValues { it.value.seasonEpisodes }.filterValues { it.isNotEmpty() },
             statusCounts = ListStatus.entries.associateWith { s -> all.count { it.status == s } },
             typeCounts = buildMap {

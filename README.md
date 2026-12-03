@@ -16,9 +16,14 @@ phone and allow the install when Android asks. Sign-in uses Google; while the OA
 only accounts added as test users can sign in.
 
 ## Screenshots
+
+<p>
+  <img src="docs/screenshots/home.png" width="200" alt="Home with upcoming library releases and new movies">
+  <img src="docs/screenshots/caught_up_sheet.png" width="200" alt="TV tracking sheet showing Caught up">
+  <img src="docs/screenshots/update_dialog.png" width="240" alt="Update dialog with release notes and download button">
+</p>
 <p>
   <img src="docs/screenshots/login.png" width="200" alt="Login">
-  <img src="docs/screenshots/home.png" width="200" alt="Home / Discover">
   <img src="docs/screenshots/search.png" width="200" alt="Search">
   <img src="docs/screenshots/detail.png" width="200" alt="Details">
 </p>
@@ -51,8 +56,7 @@ _Rendered headlessly with fake sample data (Robolectric + Roborazzi), so poster 
 - **Links**: shared TMDB/AniList title links open in Trackr.
 - **Profile & settings**: stats and charts, invite code, theme, sign out, delete account; About with TMDB, AniList and
   JustWatch attribution.
-- **Updates**: the app checks this repository's latest GitHub release (at most every 12 hours, or from About) and offers
-  the new APK, since sideloaded apps get no store updates.
+- **Updates**: opening the app checks GitHub for newer releases. The update dialog lists changes, shows download progress and offers to install the verified APK, since sideloaded apps get no store updates.
 
 ## Setup
 Requirements: JDK 17, Android SDK (platform 35, build-tools 35). `export ANDROID_HOME=/path/to/sdk`.

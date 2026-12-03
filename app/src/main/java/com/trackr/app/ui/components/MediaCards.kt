@@ -1,6 +1,9 @@
 package com.trackr.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -128,6 +131,7 @@ fun ContinueWatchingCard(
     onPlusOne: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp = 300.dp,
+    aired: Int? = null,
     seasons: List<Int> = emptyList(),
 ) {
     Column(
@@ -138,7 +142,7 @@ fun ContinueWatchingCard(
     ) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PosterImage(entry.posterUrl, Modifier.width(64.dp), shape = MaterialTheme.shapes.small, contentDescription = entry.title)
-            Column(Modifier.weight(1f).height(96.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f).heightIn(min = 96.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     MediaTypePill(entry.mediaType)
                     Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
@@ -152,7 +156,8 @@ fun ContinueWatchingCard(
                         if (entry.totalEpisodes != null) "${(entry.fraction * 100).toInt()}% done" else "",
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    PlusOneButton(onPlusOne)
+                    if (entry.isCaughtUp(aired)) Text("Caught up", style = MaterialTheme.typography.labelMedium)
+                    else PlusOneButton(onPlusOne, Modifier.semantics { contentDescription = "Log one episode of ${entry.title}" })
                 }
             }
         }
@@ -163,10 +168,10 @@ fun ContinueWatchingCard(
 @Composable
 fun PlusOneButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.height(28.dp)
+        modifier.heightIn(min = 48.dp)
             .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall)
             .clip(MaterialTheme.shapes.extraSmall)
-            .clickable(onClick = onClick).padding(horizontal = 8.dp),
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(Icons.Filled.Add, null, Modifier.size(16.dp))
@@ -184,7 +189,11 @@ fun airingLabel(airingAtEpoch: Long?, nowMillis: Long = System.currentTimeMillis
         else -> {
             val day = java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(Date(at))
             val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
-            (if (delta < 48 * 3600_000) "Tomorrow" else day) + " · $time" to false
+            val zone = java.time.ZoneId.systemDefault()
+            val today = java.time.Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+            val releaseDay = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
+            val label = if (releaseDay == today.plusDays(1)) "Tomorrow" else day
+            "$label · $time" to false
         }
     }
 }

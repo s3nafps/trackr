@@ -34,6 +34,14 @@ interface TmdbApi {
         @Query("with_genres") withGenres: String? = null,
     ): TmdbPage<TmdbResult>
 
+    @GET("discover/movie?sort_by=primary_release_date.desc&include_adult=false")
+    suspend fun newMovies(@Query("page") page: Int, @Query("primary_release_date.gte") since: String,
+        @Query("primary_release_date.lte") today: String): TmdbPage<TmdbResult>
+
+    @GET("discover/tv?sort_by=first_air_date.desc&include_adult=false&without_genres=10763,10767")
+    suspend fun newShows(@Query("page") page: Int, @Query("first_air_date.gte") since: String,
+        @Query("first_air_date.lte") today: String): TmdbPage<TmdbResult>
+
     @GET("search/multi")
     suspend fun searchMulti(
         @Query("query") query: String,

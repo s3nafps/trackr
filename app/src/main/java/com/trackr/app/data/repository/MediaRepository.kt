@@ -74,6 +74,18 @@ class MediaRepository @Inject constructor(
 
     private fun TmdbPage<TmdbResult>.toPage(type: MediaType?) = MediaPage(results.mapNotNull { TmdbMapper.toItem(it, type) }, hasMore)
 
+    suspend fun newReleases(type: MediaType, page: Int, force: Boolean): MediaPage {
+        val today = java.time.LocalDate.now()
+        val since = today.minusDays(30).toString()
+        return cached("new:$type:$page", force) {
+            when (type) {
+                MediaType.MOVIE -> tmdb.newMovies(page, since, today.toString())
+                MediaType.TV -> tmdb.newShows(page, since, today.toString())
+                MediaType.ANIME -> error("New releases use TMDB movie or TV dates")
+            }.toPage(type)
+        }
+    }
+
     suspend fun trendingMovies(force: Boolean = false) = trending(MediaType.MOVIE, 1, force).items
     suspend fun trendingTv(force: Boolean = false) = trending(MediaType.TV, 1, force).items
     suspend fun trendingAnime(force: Boolean = false) = trending(MediaType.ANIME, 1, force).items
@@ -163,14 +175,14 @@ class MediaRepository @Inject constructor(
      * list. Empty for movies and anime (AniList lists every season as its own title) and when the details can't be
      * loaded: the sheet then simply counts episodes.
      */
-    suspend fun seasonsOf(item: MediaItem): List<Int> {
-        if (item.source != MediaSource.TMDB || item.type != MediaType.TV) return emptyList()
+    suspend fun trackingDetail(item: MediaItem): MediaDetail? {
+        if (item.source != MediaSource.TMDB || item.type != MediaType.TV) return null
         return try {
-            SeasonProgress.regular(detail(item.source, item.externalId, item.type).seasons)
+            detail(item.source, item.externalId, item.type)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            emptyList()
+            null
         }
     }
 

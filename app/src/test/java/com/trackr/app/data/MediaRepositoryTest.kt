@@ -192,19 +192,19 @@ class MediaRepositoryTest {
                 TmdbSeasonDto(0, "Specials", 3), TmdbSeasonDto(1, "Season 1", 10), TmdbSeasonDto(2, "Season 2", 8),
             ),
         )
-        assertEquals(listOf(10, 8), repo.seasonsOf(tv("7")))
+        assertEquals(listOf(10, 8), com.trackr.app.domain.util.SeasonProgress.regular(repo.trackingDetail(tv("7"))!!.seasons))
     }
 
     @Test fun `movies and anime have no seasons to pick from, and nothing is fetched for them`() = runTest {
-        assertEquals(emptyList<Int>(), repo.seasonsOf(MediaItem(MediaSource.TMDB, "1", MediaType.MOVIE, "Film", null)))
-        assertEquals(emptyList<Int>(), repo.seasonsOf(anime("5")))
+        assertEquals(null, repo.trackingDetail(MediaItem(MediaSource.TMDB, "1", MediaType.MOVIE, "Film", null)))
+        assertEquals(null, repo.trackingDetail(anime("5")))
         coVerify(exactly = 0) { tmdb.tvDetail(any()) }
         coVerify(exactly = 0) { tmdb.movieDetail(any()) }
     }
 
     @Test fun `seasons are empty rather than an error when the details can't be loaded`() = runTest {
         coEvery { tmdb.tvDetail(9) } throws UnknownHostException()
-        assertEquals(emptyList<Int>(), repo.seasonsOf(tv("9")))
+        assertEquals(null, repo.trackingDetail(tv("9")))
     }
 
     private class DetailMemory : DetailStore {

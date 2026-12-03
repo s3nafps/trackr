@@ -11,6 +11,7 @@ import com.trackr.app.data.repository.userMessage
 import com.trackr.app.domain.model.Genre
 import com.trackr.app.domain.model.ListEntry
 import com.trackr.app.domain.model.ListStatus
+import com.trackr.app.domain.model.MediaDetail
 import com.trackr.app.domain.model.MediaItem
 import com.trackr.app.domain.model.MediaPage
 import com.trackr.app.domain.util.PageState
@@ -106,8 +107,8 @@ class SearchViewModel @Inject constructor(
     fun removeRecent(q: String) { viewModelScope.launch { prefs.removeRecent(q) } }
     fun clearRecents() { viewModelScope.launch { prefs.clearRecent() } }
 
-    /** Season sizes of [item], so the sheet can offer progress by season (see [MediaRepository.seasonsOf]). */
-    suspend fun seasonsFor(item: MediaItem): List<Int> = media.seasonsOf(item)
+    /** Season sizes of [item], so the sheet can offer progress by season (see [MediaRepository.trackingDetail]). */
+    suspend fun trackingDetail(item: MediaItem): MediaDetail? = media.trackingDetail(item)
 
     /** Adds [item] with the status, rating and progress picked in the sheet (or updates it if it's already listed). */
     fun track(item: MediaItem, status: ListStatus, rating: Int?, progress: Int) {

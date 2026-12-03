@@ -105,8 +105,9 @@ object UpNext {
         val seasons = meta?.seasonEpisodes.orEmpty()
         fun episodeLabel(n: Int): String =
             SeasonProgress.position(n, seasons)?.takeIf { SeasonProgress.bySeason(seasons) }?.let { (s, ep) -> "S$s E$ep" } ?: "Ep $n"
-        val total = e.totalEpisodes
-        val caughtUp = airedEpisodes(meta, next, seasons, now)?.let { e.progress >= it } == true
+        val aired = airedEpisodes(meta, next, seasons, now)
+        val total = e.withAiredTotal(aired).totalEpisodes
+        val caughtUp = aired?.let { e.progress >= it } == true
         val allWatched = total != null && e.progress >= total
         val upcoming = next?.takeIf { it.airAt > now }
         // While nothing new is out there's nothing to +1.
@@ -117,6 +118,7 @@ object UpNext {
                 val ep = upcoming.episode?.let { n -> upcoming.season?.let { "S$it E$n" } ?: "Ep $n" }
                 listOfNotNull(ep, whenLabel(upcoming.airAt, upcoming.precision == "DATE", now, zone, locale)).joinToString(" · ")
             }
+            e.isCaughtUp(aired) -> "Caught up"
             allWatched -> "Ep ${e.progress} of $total"
             caughtUp -> "Caught up"
             !SeasonProgress.bySeason(seasons) && total != null -> "Next: Ep ${e.progress + 1} of $total"
@@ -132,8 +134,8 @@ object UpNext {
     fun heroOf(e: ListEntry, row: UpNextRow, meta: TitleMeta?, next: AiringEntity?, now: Long): UpNextHero {
         if (e.mediaType == MediaType.MOVIE) return UpNextHero(row, episode = null, status = "Movie", cells = emptyList())
         val seasons = meta?.seasonEpisodes.orEmpty()
-        val total = e.totalEpisodes
         val aired = airedEpisodes(meta, next, seasons, now)
+        val total = e.withAiredTotal(aired).totalEpisodes
         val upcoming = next?.takeIf { it.airAt > now }?.let { u -> u.episode?.let { n -> u.season?.let { "S$it E$n" } ?: "E$n" } }
         val episode = if (row.canIncrement) episodeTag(e.progress + 1, seasons) else upcoming
         val where = if (e.progress == 0) "Not started" else SeasonProgress.label(e.progress, total, seasons)

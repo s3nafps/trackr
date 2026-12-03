@@ -80,7 +80,7 @@ class UpNextTest {
             listOf(
                 UpNextRow("tmdb", "film", "movie", "Tfilm", "Movie", canIncrement = false),
                 UpNextRow("tmdb", "new", "tv", "Tnew", "Next: Ep 1", canIncrement = true),
-                UpNextRow("tmdb", "done", "tv", "Tdone", "Ep 12 of 12", canIncrement = false),
+                UpNextRow("tmdb", "done", "tv", "Tdone", "Caught up", canIncrement = false),
                 UpNextRow("tmdb", "old", "tv", "Told", "Next: Ep 5 of 12", canIncrement = true),
             ),
             rows,

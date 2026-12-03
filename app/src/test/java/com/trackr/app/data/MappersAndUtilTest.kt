@@ -181,6 +181,20 @@ class TmdbAiringMappingTest {
         assertEquals(false, item.airingDateOnly)
     }
 
+    @Test fun `announced season has a date before individual episodes are listed`() {
+        val seasons = listOf(TmdbSeasonDto(0, "Specials", 1, "2026-11-10"), TmdbSeasonDto(2, "Season 2", 0, "2026-12-10"))
+        val item = TmdbMapper.toDetail(TmdbDetail(id = 4, seasons = seasons), MediaType.TV, today).item
+        assertEquals(2, item.airingSeason)
+        assertEquals(1, item.airingEpisode)
+        assertEquals(TmdbMapper.localNineAm("2026-12-10"), item.airingAtEpoch)
+    }
+
+    @Test fun `tomorrow respects local calendar boundaries`() {
+        val monday = java.time.LocalDateTime.parse("2026-12-07T22:00").atZone(java.time.ZoneId.systemDefault())
+        val label = com.trackr.app.ui.components.airingLabel(monday.plusHours(28).toEpochSecond(), monday.toInstant().toEpochMilli())
+        assertTrue(label != null && !label.first.startsWith("Tomorrow"))
+    }
+
     @Test fun `tv without next episode has no airing`() {
         val item = TmdbMapper.toDetail(TmdbDetail(id = 4, name = "Ended"), MediaType.TV, today).item
         assertNull(item.airingAtEpoch); assertNull(item.airingEpisode)

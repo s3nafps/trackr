@@ -135,15 +135,18 @@ class UpdateCheckTest {
         assertEquals(UpdateCheck.UpToDate, repo.check(manual = true, current = "1.0.0"))
     }
 
-    @Test fun `the dialog shows an update, Later remembers it, and a manual check reports the result`() = runTest {
+    @Test fun `the dialog shows an update, Later defers until next open, and a manual check reports the result`() = runTest {
         val updates = mockk<UpdateRepository>(relaxed = true)
         val info = UpdateRepository.toUpdate(release("v9.0.0"), "1.0.0")!!
-        coEvery { updates.check(false, any(), any()) } returns UpdateCheck.Available(info)
+        coEvery { updates.available(any()) } returns info
         val vm = UpdateViewModel(updates)
+        vm.onOpen()
         assertEquals(info, vm.state.value.available)
         vm.later()
         assertNull(vm.state.value.available)
-        coVerify { updates.dismiss("9.0.0") }
+        vm.onOpen()
+        assertEquals(info, vm.state.value.available)
+        vm.later()
 
         coEvery { updates.check(true, any(), any()) } returns UpdateCheck.UpToDate
         vm.checkNow()
@@ -156,8 +159,9 @@ class UpdateCheckTest {
 
     @Test fun `a failed automatic check stays quiet`() = runTest {
         val updates = mockk<UpdateRepository>(relaxed = true)
-        coEvery { updates.check(false, any(), any()) } throws UnknownHostException()
+        coEvery { updates.available(any()) } throws UnknownHostException()
         val vm = UpdateViewModel(updates)
+        vm.onOpen()
         assertNull(vm.state.value.message)
         assertNull(vm.state.value.available)
     }
