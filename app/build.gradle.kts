@@ -26,8 +26,8 @@ android {
         applicationId = "com.trackr.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "1.15.1"
+        versionCode = 22
+        versionName = "1.16.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "TMDB_READ_TOKEN", "\"${secret("TMDB_READ_TOKEN")}\"")
