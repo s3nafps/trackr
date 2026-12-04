@@ -5,9 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.trackr.app.data.meta.TitleMetaRepository
 import com.trackr.app.data.repository.ListRepository
 import com.trackr.app.data.repository.MediaRepository
-import com.trackr.app.data.repository.SearchFilter
 import com.trackr.app.data.repository.userMessage
-import com.trackr.app.domain.model.Genre
 import com.trackr.app.domain.model.ListEntry
 import com.trackr.app.domain.model.ListStatus
 import com.trackr.app.domain.model.Load
@@ -18,7 +16,6 @@ import com.trackr.app.domain.model.MediaType
 import com.trackr.app.domain.util.ForYou
 import com.trackr.app.domain.util.PageState
 import com.trackr.app.domain.util.Paginator
-import com.trackr.app.domain.util.computeStreak
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -50,10 +47,6 @@ data class ForYouRow(
 
 data class HomeUiState(
     val sections: Map<HomeSection, PageState> = HomeSection.entries.associateWith { PageState() },
-    /** The endless "Discover more" feed under the carousels. */
-    val discover: PageState = PageState(),
-    val discoverFilter: SearchFilter = SearchFilter.ALL,
-    val discoverGenre: Genre? = null,
     val forYou: ForYouRow = ForYouRow(),
     val releases: Load<List<MediaItem>> = Load.Loading,
     val continueWatching: List<ListEntry> = emptyList(),
@@ -61,14 +54,13 @@ data class HomeUiState(
     val aired: Map<String, Int> = emptyMap(),
     val seasons: Map<String, List<Int>> = emptyMap(),
     val listKeys: Set<String> = emptySet(),
-    val streak: Int = 0,
 ) {
     fun section(s: HomeSection): PageState = sections[s] ?: PageState()
 
-    val refreshing: Boolean get() = sections.values.any { it.refreshing } || discover.refreshing
+    val refreshing: Boolean get() = sections.values.any { it.refreshing }
 
     /** Some of what's shown is the saved copy, because the sources couldn't be reached. */
-    val offline: Boolean get() = sections.values.any { it.stale } || discover.stale
+    val offline: Boolean get() = sections.values.any { it.stale }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -92,12 +84,6 @@ class HomeViewModel @Inject constructor(
             }
         }
     }
-
-    private val discoverFilter = MutableStateFlow(SearchFilter.ALL)
-    private val discoverGenre = MutableStateFlow<Genre?>(null)
-
-    /** Starts when the feed first scrolls into view (see [discoverMore]), so opening Home costs no extra requests. */
-    private val discover = paginator { page, force -> media.popular(discoverFilter.value.type, page, force, discoverGenre.value) }
 
     private val sectionStates = combine(sections.map { (s, p) -> p.state.map { s to it } }) { it.toMap() }
 
@@ -151,17 +137,13 @@ class HomeViewModel @Inject constructor(
         emit(Load.Success(releases.sortedBy { it.airingAtEpoch }, stale = incomplete))
     }
 
-    private val discoverOptions = combine(discoverFilter, discoverGenre) { f, g -> f to g }
 
     val state: StateFlow<HomeUiState> = combine(
-        sectionStates, discover.state, discoverOptions, combine(lists.entries, titleMeta.all, ::Pair), forYouRecs,
-    ) { secs, feed, (filter, genre), (entries, meta), (seeds, recs) ->
+        sectionStates, combine(lists.entries, titleMeta.all, ::Pair), forYouRecs,
+    ) { secs, (entries, meta), (seeds, recs) ->
         val listKeys = entries.map { it.key }.toSet()
         HomeUiState(
             sections = secs,
-            discover = feed,
-            discoverFilter = filter,
-            discoverGenre = genre,
             forYou = ForYouRow(
                 items = (recs as? Load.Success)?.data?.let { ForYou.rank(it, listKeys) }.orEmpty(),
                 because = seeds.map { it.title },
@@ -171,7 +153,6 @@ class HomeViewModel @Inject constructor(
             aired = meta.mapNotNull { (key, m) -> m.airedEpisodes?.let { key to it } }.toMap(),
             seasons = meta.mapValues { it.value.seasonEpisodes }.filterValues { it.isNotEmpty() },
             listKeys = listKeys,
-            streak = computeStreak(entries.map { it.updatedAt }),
         )
     }.combine(releaseSchedule) { home, releases -> home.copy(releases = releases) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
@@ -181,32 +162,12 @@ class HomeViewModel @Inject constructor(
     /** Pull to refresh: reloads from page 1, keeping the current titles on screen until the new ones arrive. */
     fun refresh() {
         sections.values.forEach { it.reset(force = true, keepItems = true) }
-        if (discover.state.value.pages > 0) discover.reset(force = true, keepItems = true)
         forYouReload.update { (n, _) -> n + 1 to true }
     }
 
     fun retry(section: HomeSection) = sections.getValue(section).retry()
 
     fun loadMore(section: HomeSection) = sections.getValue(section).loadMore()
-
-    fun discoverMore() = discover.loadMore()
-
-    fun retryDiscover() = discover.retry()
-
-    fun setDiscoverFilter(filter: SearchFilter) {
-        if (filter == discoverFilter.value) return
-        discoverFilter.value = filter
-        // A genre the new type doesn't have (e.g. Crime for anime) would leave the feed empty.
-        if (discoverGenre.value?.appliesTo(filter.type) == false) discoverGenre.value = null
-        discover.reset()
-    }
-
-    /** Null shows every genre. */
-    fun setDiscoverGenre(genre: Genre?) {
-        if (genre == discoverGenre.value) return
-        discoverGenre.value = genre
-        discover.reset()
-    }
 
     /** Season sizes of [item], so the sheet can offer progress by season (see [MediaRepository.trackingDetail]). */
     suspend fun trackingDetail(item: MediaItem): MediaDetail? = media.trackingDetail(item)

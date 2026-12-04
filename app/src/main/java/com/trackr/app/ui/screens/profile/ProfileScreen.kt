@@ -154,6 +154,7 @@ fun ProfileContent(
                     Text("Lifetime", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 VaultGrid(state.stats, state.watchTime)
+                if (state.streak > 0) Text("${state.streak}-day tracking streak", style = MaterialTheme.typography.bodyMedium)
             }
 
             Text("Analytics & Trends", style = MaterialTheme.typography.headlineSmall)

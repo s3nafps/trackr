@@ -78,6 +78,12 @@ object SeasonProgress {
         return total?.let { "Ep $progress of $it" } ?: "Ep $progress"
     }
 
+    fun watchedLabel(progress: Int, total: Int?, seasons: List<Int>, aired: Int?): String = buildList {
+        if (progress > 0 && bySeason(seasons)) add(label(progress, total, seasons))
+        add(if (total == null) "$progress watched" else "Watched $progress of $total")
+        if (aired != null && aired > progress) add("${aired - progress} available")
+    }.joinToString(" · ")
+
     /** Label for an upcoming episode: "S3 · E2", or "Episode 12" when the source numbers episodes across the show. */
     fun upcoming(season: Int?, episode: Int?): String? = when {
         episode == null -> null

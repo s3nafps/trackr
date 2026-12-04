@@ -61,11 +61,10 @@ class EndlessBrowsingTest {
     private val prefs = mockk<UserPrefs>(relaxed = true) { every { recentSearches } returns flowOf(emptyList()) }
     private val meta = mockk<TitleMetaRepository> { every { all } returns flowOf(emptyMap()) }
 
-    @Test fun `home loads the carousels, not the discover feed, until it is scrolled to`() = runTest(main) {
+    @Test fun `home loads its carousels without fetching discovery`() = runTest(main) {
         val vm = HomeViewModel(media, lists, meta)
         backgroundScope.launch { vm.state.collect {} }
         assertEquals(listOf("movie1", "movie2"), ids(vm.state.value.section(HomeSection.MOVIES).items))
-        assertTrue(vm.state.value.discover.firstLoad)
         coVerify(exactly = 0) { media.popular(any(), any(), any(), any()) }
 
         vm.loadMore(HomeSection.MOVIES)
@@ -89,14 +88,14 @@ class EndlessBrowsingTest {
     }
 
     @Test fun `the discover feed pages endlessly and restarts when its filter changes`() = runTest(main) {
-        val vm = HomeViewModel(media, lists, meta)
+        val vm = SearchViewModel(SavedStateHandle(), media, lists, prefs)
         backgroundScope.launch { vm.state.collect {} }
-        vm.discoverMore(); vm.discoverMore()
-        assertEquals(listOf("pop-all-1", "pop-all-2", "pop-all-3", "pop-all-4"), ids(vm.state.value.discover.items))
+        vm.loadMoreSuggestions()
+        assertEquals(listOf("pop-all-1", "pop-all-2", "pop-all-3", "pop-all-4"), ids(vm.state.value.suggestions.items))
 
-        vm.setDiscoverFilter(SearchFilter.ANIME)
-        assertEquals(SearchFilter.ANIME, vm.state.value.discoverFilter)
-        assertEquals(listOf("pop-anime-1", "pop-anime-2"), ids(vm.state.value.discover.items))
+        vm.setFilter(SearchFilter.ANIME)
+        assertEquals(SearchFilter.ANIME, vm.state.value.filter)
+        assertEquals(listOf("pop-anime-1", "pop-anime-2"), ids(vm.state.value.suggestions.items))
     }
 
     @Test fun `pull to refresh reloads from page 1 without the cache`() = runTest(main) {
@@ -112,6 +111,7 @@ class EndlessBrowsingTest {
     @Test fun `search results keep paging for the same query, and trending fills the blank screen`() = runTest(main) {
         val vm = SearchViewModel(SavedStateHandle(), media, lists, prefs)
         backgroundScope.launch { vm.state.collect {} }
+        vm.setDiscover(false)
         vm.loadMoreSuggestions()
         assertEquals(listOf("all1", "all2", "all3", "all4"), ids(vm.state.value.suggestions.items))
 
@@ -135,13 +135,13 @@ class EndlessBrowsingTest {
     }
 
     @Test fun `discover genres narrow the feed and are dropped when the type doesn't have them`() = runTest(main) {
-        val vm = HomeViewModel(media, lists, meta)
+        val vm = SearchViewModel(SavedStateHandle(), media, lists, prefs)
         backgroundScope.launch { vm.state.collect {} }
-        vm.setDiscoverGenre(Genre.CRIME)
-        assertEquals(listOf("pop-all-crime-1", "pop-all-crime-2"), ids(vm.state.value.discover.items))
-        vm.setDiscoverFilter(SearchFilter.ANIME)
-        assertEquals(null, vm.state.value.discoverGenre)
-        assertEquals(listOf("pop-anime-1", "pop-anime-2"), ids(vm.state.value.discover.items))
+        vm.setGenre(Genre.CRIME)
+        assertEquals(listOf("pop-all-crime-1", "pop-all-crime-2"), ids(vm.state.value.suggestions.items))
+        vm.setFilter(SearchFilter.ANIME)
+        assertEquals(null, vm.state.value.genre)
+        assertEquals(listOf("pop-anime-1", "pop-anime-2"), ids(vm.state.value.suggestions.items))
     }
 
     @Test fun `for you merges recommendations for liked titles and hides what's already listed`() = runTest(main) {

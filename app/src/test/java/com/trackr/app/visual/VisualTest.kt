@@ -188,22 +188,22 @@ class VisualTest {
 
     @Test fun topbarHomeScrolled() = shot("topbar_home_scrolled", scrollTo = 4) { HomeSample() }
 
-    /** Tall enough to reach the endless "Discover More" grid under the carousels. */
+    /** Tall layout for the lower Home shelves. */
     @Config(qualifiers = "w411dp-h2000dp-xxhdpi")
-    @Test fun homeDiscover() = shot("home_discover") { HomeSample() }
+    @Test fun homeShelves() = shot("home_shelves") { HomeSample() }
 
     @Composable private fun HomeSample() {
         HomeContent(
             HomeUiState(
                 releases = com.trackr.app.domain.model.Load.Success(tv.take(2).mapIndexed { i, show -> show.copy(airingAtEpoch = 1800000000L + i * 86400L, airingSeason = 2, airingEpisode = i + 1, airingDateOnly = true) }),
                 sections = mapOf(HomeSection.MOVIES to PageState.of(movies, hasMore = true), HomeSection.TV to PageState.of(tv, hasMore = true), HomeSection.ANIME to PageState.of(anime, hasMore = true), HomeSection.AIRING to PageState.of(airing)),
-                discover = PageState.of(movies + tv + anime, hasMore = true),
                 forYou = ForYouRow(items = tv + movies, because = listOf("Arcane", "Frieren")),
+                aired = mapOf("tmdb:4" to 5),
                 continueWatching = listOf(entry("4", "Severance", MediaType.TV, ListStatus.WATCHING, 4, 10), entry("5", "Frieren", MediaType.ANIME, ListStatus.WATCHING, 22, 28)),
-                listKeys = setOf("tmdb:1"), streak = 14,
+                listKeys = setOf("tmdb:1"),
             ),
             avatarUrl = null, onRefresh = {}, onRetry = {}, onLoadMore = {}, onTrack = { _, _, _, _ -> }, onPlusOne = {},
-            onDiscoverFilter = {}, onDiscoverGenre = {}, onDiscoverMore = {}, onDiscoverRetry = {}, onOpenDetail = {},
+            onOpenDetail = {},
             onOpenEntry = { _, _, _ -> }, onSeeAllWatching = {}, onExplore = {}, onOpenProfile = {},
         )
     }
@@ -381,6 +381,7 @@ class VisualTest {
         ).mapIndexed { i, e -> e.copy(rating = listOf(8, 9, 9, 10)[i]) }
         ProfileContent(
             ProfileUiState(
+                streak = 14,
                 me = Profile("me", "alexrivera", true, null, "TRACKR-ALEX"), stats = StatsCalculator.compute(entries),
                 genres = GenreBreakdown(listOf(GenreShare("Drama", 9), GenreShare("Sci-Fi", 6), GenreShare("Action", 5), GenreShare("Comedy", 3)), counted = 14, watched = 16),
             ),

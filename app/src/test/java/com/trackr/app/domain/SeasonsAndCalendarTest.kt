@@ -17,6 +17,11 @@ import java.util.Locale
 class SeasonsAndCalendarTest {
     private val seasons = listOf(10, 8, 6)
 
+    @Test fun availableCountUsesOnlyAiredEpisodes() {
+        assertEquals("Watched 7 of 10 · 1 available", SeasonProgress.watchedLabel(7, 10, emptyList(), 8))
+        assertEquals("Watched 7 of 10", SeasonProgress.watchedLabel(7, 10, emptyList(), null))
+    }
+
     @Test fun `overall progress reads as season and episode`() {
         assertNull(SeasonProgress.position(0, seasons))
         assertEquals(1 to 1, SeasonProgress.position(1, seasons))

@@ -37,6 +37,7 @@ data class ProfileUiState(
     /** Time spent watching, from each title's runtime (typical ones where unknown). */
     val watchTime: WatchTime.Total = WatchTime.Total(0, 0),
     val syncing: Boolean = false,
+    val streak: Int = 0,
     val syncMessage: String? = null,
 )
 
@@ -56,6 +57,7 @@ class ProfileViewModel @Inject constructor(
     ) { l, me, (entries, meta), theme, (airing, social) ->
         l.copy(
             me = me, stats = StatsCalculator.compute(entries), genres = GenreStats.breakdown(entries, meta),
+            streak = com.trackr.app.domain.util.computeStreak(entries.map { it.updatedAt }),
             theme = theme, airingEnabled = airing, socialAlerts = social, watchTime = WatchTime.total(entries, meta),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState())

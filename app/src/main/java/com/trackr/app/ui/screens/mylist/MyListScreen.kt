@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
@@ -297,7 +298,7 @@ fun ListEntryCard(
             PosterImage(e.posterUrl, Modifier.width(88.dp), shape = MaterialTheme.shapes.medium, contentDescription = e.title)
             MediaTypePill(e.mediaType, Modifier.align(Alignment.TopStart).padding(6.dp))
         }
-        Column(Modifier.weight(1f).height(132.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.weight(1f).heightIn(min = 132.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(e.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -320,10 +321,9 @@ fun ListEntryCard(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(
-                            SeasonProgress.label(e.progress, e.totalEpisodes, seasons),
+                            SeasonProgress.watchedLabel(e.progress, e.totalEpisodes, seasons, aired),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (e.totalEpisodes != null) Text("${(e.fraction * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.weight(1f)) { TrackrProgressBar(e.fraction) }

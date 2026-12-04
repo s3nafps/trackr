@@ -147,15 +147,11 @@ fun ContinueWatchingCard(
                     MediaTypePill(entry.mediaType)
                     Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                     Text(
-                        SeasonProgress.label(entry.progress, entry.totalEpisodes, seasons),
+                        SeasonProgress.watchedLabel(entry.progress, entry.totalEpisodes, seasons, aired),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (entry.totalEpisodes != null) "${(entry.fraction * 100).toInt()}% done" else "",
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     if (entry.isCaughtUp(aired)) Text("Caught up", style = MaterialTheme.typography.labelMedium)
                     else PlusOneButton(onPlusOne, Modifier.semantics { contentDescription = "Log one episode of ${entry.title}" })
                 }

@@ -95,7 +95,7 @@ fun SearchScreen(
                 if (status == ListStatus.WATCHING) ensureNotifications {}
             },
             vm::markCompleted, vm::retry, vm::loadMoreResults, vm::loadMoreSuggestions,
-            trackingDetail = vm::trackingDetail,
+            trackingDetail = vm::trackingDetail, setDiscover = vm::setDiscover,
         ),
         onOpenDetail, onOpenProfile,
     )
@@ -115,6 +115,7 @@ class SearchActions(
     val loadMoreSuggestions: () -> Unit,
     /** Season sizes of a TV show, to pick progress by season in the status sheet. */
     val trackingDetail: suspend (MediaItem) -> MediaDetail? = { null },
+    val setDiscover: (Boolean) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -196,8 +197,13 @@ fun SearchContent(
                         }
                     }
                 }
-                item("trending-title") { Text(state.genre?.let { "Popular in ${it.label}" } ?: "Trending now", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 4.dp)) }
-                resultItems(state.suggestions, state, onOpenDetail, { tracking = it }, vm, vm.loadMoreSuggestions, emptyText = "Nothing trending right now.")
+                item("browse-mode") {
+                    if (state.genre == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TrackrChip("Discover", selected = state.discover, onClick = { vm.setDiscover(true) })
+                        TrackrChip("Trending", selected = !state.discover, onClick = { vm.setDiscover(false) })
+                    } else Text("Popular in ${state.genre.label}", style = MaterialTheme.typography.headlineSmall)
+                }
+                resultItems(state.suggestions, state, onOpenDetail, { tracking = it }, vm, vm.loadMoreSuggestions, emptyText = "No titles found.")
             } else {
                 item("results-title") {
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

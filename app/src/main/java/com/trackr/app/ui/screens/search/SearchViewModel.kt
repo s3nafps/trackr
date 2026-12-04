@@ -39,6 +39,7 @@ data class SearchUiState(
     val suggestions: PageState = PageState(),
     val recents: List<String> = emptyList(),
     val entries: Map<String, ListEntry> = emptyMap(),
+    val discover: Boolean = true,
 )
 
 @OptIn(FlowPreview::class)
@@ -56,6 +57,8 @@ class SearchViewModel @Inject constructor(
 
     private val genre = MutableStateFlow(saved.get<String>("g")?.let { runCatching { Genre.valueOf(it) }.getOrNull() })
 
+    private val discover = MutableStateFlow(saved.get<Boolean>("discover") ?: true)
+
     private val results = Paginator(viewModelScope, { it.userMessage() }) { _, _ -> MediaPage(emptyList(), hasMore = false) }
 
     // Trending can't be narrowed by genre, so a genre switches the blank screen to that genre's popular titles.
@@ -63,7 +66,7 @@ class SearchViewModel @Inject constructor(
         val type = filter.value.type
         val g = genre.value
         when {
-            g != null -> media.popular(type, page, force, g)
+            discover.value || g != null -> media.popular(type, page, force, g)
             type == null -> media.trendingAll(page, force)
             else -> media.trending(type, page, force)
         }
@@ -84,15 +87,16 @@ class SearchViewModel @Inject constructor(
                 }
             }
         }
-        viewModelScope.launch { combine(filter, genre) { f, g -> f to g }.distinctUntilChanged().collect { suggestions.reset() } }
+        viewModelScope.launch { combine(filter, genre, discover, ::Triple).distinctUntilChanged().collect { suggestions.reset() } }
     }
 
     val state: StateFlow<SearchUiState> = combine(
         combine(query, filter, genre, ::Triple), results.state, suggestions.state, prefs.recentSearches, lists.entries,
     ) { (q, f, g), res, sug, recents, entries ->
         SearchUiState(q, f, g, if (q.trim().length < 2) PageState.of(emptyList()) else res, sug, recents, entries.associateBy { it.key })
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query.value, filter.value, genre.value))
+    }.combine(discover) { state, enabled -> state.copy(discover = enabled) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query.value, filter.value, genre.value))
 
+    fun setDiscover(enabled: Boolean) { discover.value = enabled; saved["discover"] = enabled }
     fun setQuery(q: String) { query.value = q; saved["q"] = q }
     fun setFilter(f: SearchFilter) {
         // Drop a genre the new type doesn't have (e.g. Crime for anime) before the lists reload.

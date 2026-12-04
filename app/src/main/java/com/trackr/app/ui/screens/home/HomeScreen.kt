@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,23 +32,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.trackr.app.data.repository.SearchFilter
-import com.trackr.app.domain.model.Genre
 import com.trackr.app.domain.model.ListStatus
 import com.trackr.app.domain.model.MediaDetail
 import com.trackr.app.domain.model.MediaItem
@@ -59,7 +52,6 @@ import com.trackr.app.domain.util.PageState
 import com.trackr.app.ui.components.AiringCard
 import com.trackr.app.ui.components.ContinueWatchingCard
 import com.trackr.app.ui.components.ErrorState
-import com.trackr.app.ui.components.GenreChips
 import com.trackr.app.ui.components.LocalProfile
 import com.trackr.app.ui.components.OfflineNote
 import com.trackr.app.ui.components.PagingFooter
@@ -68,7 +60,6 @@ import com.trackr.app.ui.components.PosterCarouselSkeleton
 import com.trackr.app.ui.components.rememberNotificationPermission
 import com.trackr.app.ui.components.SectionHeader
 import com.trackr.app.ui.components.BrowseTrackSheet
-import com.trackr.app.ui.components.TrackrChip
 import com.trackr.app.ui.components.CollapsedTitleBar
 import com.trackr.app.ui.components.PageHeader
 import com.trackr.app.ui.components.barCollapse
@@ -100,7 +91,6 @@ fun HomeScreen(
             if (status == ListStatus.WATCHING) ensureNotifications {}
         },
         onPlusOne = vm::plusOne,
-        onDiscoverFilter = vm::setDiscoverFilter, onDiscoverGenre = vm::setDiscoverGenre, onDiscoverMore = vm::discoverMore, onDiscoverRetry = vm::retryDiscover,
         onOpenDetail = onOpenDetail, onOpenEntry = onOpenEntry, onSeeAllWatching = onSeeAllWatching,
         onExplore = onExplore, onOpenProfile = onOpenProfile,
         trackingDetail = vm::trackingDetail,
@@ -117,10 +107,6 @@ fun HomeContent(
     onLoadMore: (HomeSection) -> Unit,
     onTrack: (MediaItem, ListStatus, rating: Int?, progress: Int) -> Unit,
     onPlusOne: (com.trackr.app.domain.model.ListEntry) -> Unit,
-    onDiscoverFilter: (SearchFilter) -> Unit,
-    onDiscoverGenre: (Genre?) -> Unit,
-    onDiscoverMore: () -> Unit,
-    onDiscoverRetry: () -> Unit,
     onOpenDetail: (MediaItem) -> Unit,
     onOpenEntry: (source: String, type: String, id: String) -> Unit,
     onSeeAllWatching: () -> Unit,
@@ -131,8 +117,6 @@ fun HomeContent(
     /** Season sizes of a TV show, to pick progress by season in the status sheet. */
     trackingDetail: suspend (MediaItem) -> MediaDetail? = { null },
 ) {
-    val columns = maxOf(3, (LocalConfiguration.current.screenWidthDp - 20) / 116)
-    val discoverRows = remember(state.discover.items, columns) { state.discover.items.chunked(columns) }
     // The title whose status sheet is open; the bookmark on a poster that isn't in the list opens it.
     var tracking by remember { mutableStateOf<MediaItem?>(null) }
     val onAdd: (MediaItem) -> Unit = { tracking = it }
@@ -149,17 +133,6 @@ fun HomeContent(
 
                         avatarUrl = avatarUrl,
                         onAvatarClick = onOpenProfile,
-                        actions = {
-                            if (state.streak > 0) {
-                                Text(
-                                    "${state.streak} day${if (state.streak == 1) "" else "s"}",
-                                    Modifier.border(1.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall)
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        },
                     )
                 }
 
@@ -222,7 +195,7 @@ fun HomeContent(
                 item("airing") {
                     Column(Modifier.padding(top = SectionGap), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth().padding(end = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            SectionHeader("Airing This Week", icon = Icons.Outlined.CalendarMonth, modifier = Modifier.weight(1f))
+                            SectionHeader("Anime airing this week", icon = Icons.Outlined.CalendarMonth, modifier = Modifier.weight(1f))
                             Text(
                                 "Local time", Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall).padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -240,7 +213,6 @@ fun HomeContent(
                     }
                 }
 
-                discoverFeed(state, discoverRows, columns, onDiscoverFilter, onDiscoverGenre, onDiscoverMore, onDiscoverRetry, onOpenDetail, onAdd)
             }
         }
         CollapsedTitleBar(collapse, "Home", avatarUrl, onOpenProfile)
@@ -249,50 +221,6 @@ fun HomeContent(
         BrowseTrackSheet(item, null, trackingDetail, onDismiss = { tracking = null }) { title, status, rating, progress ->
             onTrack(title, status, rating, progress)
             tracking = null
-        }
-    }
-}
-
-/** "Discover More": popular titles in a grid that keeps loading pages as you scroll down. */
-private fun LazyListScope.discoverFeed(
-    state: HomeUiState,
-    rows: List<List<MediaItem>>,
-    columns: Int,
-    onFilter: (SearchFilter) -> Unit,
-    onGenre: (Genre?) -> Unit,
-    onMore: () -> Unit,
-    onRetry: () -> Unit,
-    onOpen: (MediaItem) -> Unit,
-    onAdd: (MediaItem) -> Unit,
-) {
-    val feed = state.discover
-    item("discover-header") {
-        Column(Modifier.padding(top = SectionGap), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionHeader("Discover More", icon = Icons.Outlined.Explore)
-            LazyRow(contentPadding = CarouselPadding, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(SearchFilter.entries) { f -> TrackrChip(f.label, selected = state.discoverFilter == f, onClick = { onFilter(f) }) }
-            }
-            GenreChips(state.discoverFilter.type, state.discoverGenre, onGenre)
-        }
-    }
-    when {
-        feed.items.isEmpty() && feed.error != null -> item("discover-error") { ErrorState(feed.error, onRetry) }
-        feed.items.isEmpty() && feed.endReached -> item("discover-empty") {
-            Text("Nothing to show here yet.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        feed.items.isEmpty() -> item("discover-loading") {
-            // The feed's first page is only requested once it scrolls into view.
-            LaunchedEffect(feed.loading) { if (!feed.loading) onMore() }
-            PosterCarouselSkeleton(Modifier.padding(top = 16.dp), count = columns)
-        }
-        else -> {
-            items(rows, key = { "discover:${it.first().key}" }) { row ->
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { MediaPoster(it, it.key in state.listKeys, onOpen, onAdd, Modifier.weight(1f)) }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            item("discover-footer") { PagingFooter(feed, onMore, onRetry, Modifier.fillMaxWidth().padding(16.dp)) }
         }
     }
 }
