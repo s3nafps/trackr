@@ -76,8 +76,8 @@ class MediaRepository @Inject constructor(
 
     suspend fun newReleases(type: MediaType, page: Int, force: Boolean): MediaPage {
         val today = java.time.LocalDate.now()
-        val since = today.minusDays(30).toString()
-        return cached("new:$type:$page", force) {
+        val since = today.minusDays(44).toString()
+        return cached("new:popular-en:$type:$page", force) {
             when (type) {
                 MediaType.MOVIE -> tmdb.newMovies(page, since, today.toString())
                 MediaType.TV -> tmdb.newShows(page, since, today.toString())

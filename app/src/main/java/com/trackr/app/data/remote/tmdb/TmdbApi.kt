@@ -4,6 +4,10 @@ import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+// Applied by TMDB before pagination so every Home page uses the same ranking.
+private const val HOME_RELEASE_FILTERS =
+    "sort_by=popularity.desc&with_original_language=en&vote_average.gte=6&include_adult=false"
+
 interface TmdbApi {
     @GET("trending/movie/week")
     suspend fun trendingMovies(@Query("page") page: Int = 1): TmdbPage<TmdbResult>
@@ -34,13 +38,19 @@ interface TmdbApi {
         @Query("with_genres") withGenres: String? = null,
     ): TmdbPage<TmdbResult>
 
-    @GET("discover/movie?sort_by=primary_release_date.desc&include_adult=false")
-    suspend fun newMovies(@Query("page") page: Int, @Query("primary_release_date.gte") since: String,
-        @Query("primary_release_date.lte") today: String): TmdbPage<TmdbResult>
+    @GET("discover/movie?$HOME_RELEASE_FILTERS&vote_count.gte=25")
+    suspend fun newMovies(
+        @Query("page") page: Int,
+        @Query("primary_release_date.gte") since: String,
+        @Query("primary_release_date.lte") today: String,
+    ): TmdbPage<TmdbResult>
 
-    @GET("discover/tv?sort_by=first_air_date.desc&include_adult=false&without_genres=10763,10767")
-    suspend fun newShows(@Query("page") page: Int, @Query("first_air_date.gte") since: String,
-        @Query("first_air_date.lte") today: String): TmdbPage<TmdbResult>
+    @GET("discover/tv?$HOME_RELEASE_FILTERS&vote_count.gte=10&without_genres=10763,10767")
+    suspend fun newShows(
+        @Query("page") page: Int,
+        @Query("first_air_date.gte") since: String,
+        @Query("first_air_date.lte") today: String,
+    ): TmdbPage<TmdbResult>
 
     @GET("search/multi")
     suspend fun searchMulti(

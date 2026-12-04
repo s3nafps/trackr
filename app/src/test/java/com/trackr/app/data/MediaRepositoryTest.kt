@@ -11,6 +11,7 @@ import com.trackr.app.data.remote.tmdb.TmdbSeasonDto
 import com.trackr.app.data.repository.MediaRepository
 import com.trackr.app.data.repository.SearchFilter
 import com.trackr.app.data.repository.userMessage
+import com.trackr.app.di.NetworkModule
 import com.trackr.app.domain.model.Genre
 import com.trackr.app.domain.model.MediaDetail
 import com.trackr.app.domain.model.MediaItem
@@ -21,12 +22,18 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.IOException
 import java.net.UnknownHostException
+import java.time.LocalDate
 
 class MediaRepositoryTest {
     private val tmdb = mockk<TmdbApi>()
@@ -35,6 +42,31 @@ class MediaRepositoryTest {
 
     private fun result(id: Int, title: String) = TmdbResult(id = id, mediaType = "movie", title = title, releaseDate = "2020-01-01")
     private fun anime(id: String) = MediaItem(MediaSource.ANILIST, id, MediaType.ANIME, "Anime $id", null)
+
+    @Test fun `home requests popular recent English originals with audience ratings on every page`() = runTest {
+        val requests = mutableListOf<HttpUrl>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            requests.add(chain.request().url)
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK").body("""{"results":[]}""".toResponseBody()).build()
+        }.build()
+        val media = MediaRepository(NetworkModule.tmdbApi(client, NetworkModule.json()), anilist)
+        val startDate = LocalDate.now()
+        media.newReleases(MediaType.MOVIE, page = 1, force = false)
+        media.newReleases(MediaType.TV, page = 2, force = false)
+
+        assertEquals(listOf("/3/discover/movie", "/3/discover/tv"), requests.map { it.encodedPath })
+        assertEquals(listOf("1", "2"), requests.map { it.queryParameter("page") })
+        assertEquals(listOf("25", "10"), requests.map { it.queryParameter("vote_count.gte") })
+        for ((url, dateField) in requests.zip(listOf("primary_release_date", "first_air_date"))) {
+            assertEquals("en", url.queryParameter("with_original_language"))
+            assertEquals("popularity.desc", url.queryParameter("sort_by"))
+            assertEquals("6", url.queryParameter("vote_average.gte"))
+            val until = LocalDate.parse(url.queryParameter("$dateField.lte"))
+            assertTrue(until in startDate..LocalDate.now())
+            assertEquals(until.minusDays(44).toString(), url.queryParameter("$dateField.gte"))
+        }
+    }
 
     @Test fun `trending is cached between calls`() = runTest {
         coEvery { tmdb.trendingMovies(any()) } returns TmdbPage(results = listOf(result(1, "A")))

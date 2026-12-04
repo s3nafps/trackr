@@ -39,7 +39,7 @@ _Rendered headlessly with fake sample data (Robolectric + Roborazzi), so poster 
 
 ## Features
 - **Discover & search**: continue watching, a "For You" row of recommendations based on what you rated highly,
-  upcoming library releases, new movies and TV shows, trending anime, and a general anime airing schedule. Search includes endless Discover and Trending feeds with type and genre
+  upcoming library releases, popular new English-language movies and TV shows, trending anime, and a general anime airing schedule. Search includes endless Discover and Trending feeds with type and genre
   filters; carousels, search results and trending keep loading as you scroll. Search covers TMDB + AniList with type and
   genre filters, debounce and recent searches. Adding a title asks for its status (and optionally rating and progress).
 - **Title pages**: trailer, where to watch in your country (stream / free / rent / buy, via JustWatch), cast, seasons,
