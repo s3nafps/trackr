@@ -54,7 +54,7 @@ def connection_options(uri):
         raise Stop("Set SUPABASE_DB_URL to the Trackr Session pooler URI (port 5432) with an encoded password.")
     return dict(host=url.hostname, port=5432, user=url.username, dbname="postgres",
                 password=unquote(url.password), sslmode="verify-full",
-                sslrootcert="/etc/ssl/certs/ca-certificates.crt", connect_timeout=15)
+                sslrootcert=str(ROOT / "prod-ca-2021.crt"), connect_timeout=15)
 
 
 def migrations():

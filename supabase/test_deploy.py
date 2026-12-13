@@ -1,7 +1,9 @@
 """Run against a disposable local PostgreSQL cluster. Production secrets are never read."""
 from contextlib import closing
+from hashlib import sha256
 import os
 from pathlib import Path
+import ssl
 import tempfile
 import unittest
 
@@ -30,6 +32,10 @@ class Deployment(unittest.TestCase):
         uri = f"postgresql://postgres.{PROJECT}:pass%40word@aws-0-region.pooler.supabase.com:5432/postgres"
         self.assertEqual(connection_options(uri)["password"], "pass@word")
         self.assertEqual(connection_options(uri + "?sslmode=disable")["sslmode"], "verify-full")
+        pem = Path(connection_options(uri)["sslrootcert"]).read_text()
+        self.assertEqual(pem.count("-----BEGIN CERTIFICATE-----"), 1)
+        self.assertEqual(sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest(),
+                         "807025ad50d4ed219d2c9c7d299c004f824eb00cf7f65afef607d07b72e6cafa")
         for bad in ("", uri.replace(PROJECT, "other"), uri.replace("5432", "6543"), uri.replace(".com", ".com.invalid")):
             with self.assertRaises(Stop):
                 connection_options(bad)

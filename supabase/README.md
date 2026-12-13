@@ -9,6 +9,10 @@ The [Supabase migrations workflow](https://github.com/s3nafps/trackr/actions/wor
 3. Add the URI to GitHub as the **environment secret** `SUPABASE_DB_URL`. The app and Android release jobs have no need for this credential.
 4. Run **plan** on main and review the filenames. Run **apply** if the migration has not already been deployed by the push. The workflow verifies the schema after committing. Use **verify** to repeat that check.
 
+## Database TLS
+
+The migration client uses `verify-full` with the [Supabase production root certificate](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) in `prod-ca-2021.crt`. This public certificate applies only to the migration connection. It expires on April 26, 2031. When Supabase rotates the root, download its replacement from **Database settings → SSL Configuration** and verify its SHA-256 fingerprint before updating the certificate and the test in `test_deploy.py`.
+
 ## Migration history
 
 This project's baseline through `20261102000001` was installed using a mix of Supabase tools and the SQL editor. The workflow checks for the expected schema before proceeding. It does not replay those files or rewrite Supabase CLI history. Fresh installations need the baseline first.
