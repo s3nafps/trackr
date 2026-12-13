@@ -28,6 +28,16 @@ import com.trackr.app.ui.components.PosterCarouselSkeleton
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.swipeRight
+import com.trackr.app.domain.util.ranges
+import com.trackr.app.data.repository.Episode
+import com.trackr.app.ui.screens.detail.Guide
+import com.trackr.app.ui.theme.Personalization
+import com.trackr.app.ui.theme.Shelf
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.assertIsDisplayed
@@ -247,6 +257,67 @@ class VisualTest {
             rule.onNodeWithText(tab.label).assertHeightIsAtLeast(48.dp).performClick()
             rule.onNodeWithText(tab.label).assertIsSelected()
         }
+    }
+
+    @Test fun signalPreferencesAndHeatmap() {
+        val design = mutableStateOf(Personalization())
+        rule.setContent {
+            TrackrTheme(style = AppStyle.SIGNAL, design = design.value, update = { design.value = it }) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        com.trackr.app.ui.components.DisplayControls()
+                        Text("December 2026", style = MaterialTheme.typography.titleLarge)
+                        com.trackr.app.ui.screens.profile.MonthGrid(
+                            java.time.YearMonth.of(2026, 12),
+                            com.trackr.app.domain.util.MonthLog(mapOf(1 to 1, 2 to 3, 4 to 2, 5 to 1), 3, 175, 1, 6),
+                        )
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("Mint").performClick()
+        org.junit.Assert.assertEquals(com.trackr.app.ui.theme.Accent.Mint, design.value.accent)
+        rule.onNodeWithContentDescription("2026-12-02, 3 watched").assertIsDisplayed()
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/signal_preferences.png")
+    }
+
+    @Test fun guideProtectsSpoilersAndHonorsAiredLimit() {
+        val d = MediaDetail(tv.first().copy(totalEpisodes = 3), airedEpisodes = 2)
+        var saved = -1
+        rule.setContent {
+            TrackrTheme {
+                Guide(d, d.ranges(), 0, {}, { saved = it }) { _, _, _ -> mapOf(1 to Episode(1, "Hidden name")) }
+            }
+        }
+        rule.onNodeWithText("Hidden name").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Watch through episode 3").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Watch through episode 1").performClick()
+        rule.onNodeWithText("Hidden name").assertIsDisplayed()
+        rule.onNodeWithText("Undo").performClick()
+        rule.onNodeWithText("Hidden name").assertDoesNotExist()
+        rule.onNodeWithText("Ep 2").performTouchInput { swipeRight() }
+        rule.onNodeWithText("Save").performClick()
+        org.junit.Assert.assertEquals(2, saved)
+    }
+
+    @Test fun customizeShelvesOnSmallPhone() {
+        val design = mutableStateOf(Personalization())
+        rule.setContent {
+            TrackrTheme(style = AppStyle.SIGNAL, design = design.value, update = { design.value = it }) {
+                HomeSample()
+            }
+        }
+        rule.onNodeWithContentDescription("Customize Home").performClick()
+        rule.onNodeWithContentDescription("Move Featured down").performClick()
+        org.junit.Assert.assertEquals(Shelf.Queue, design.value.shelves.first())
+        rule.onNodeWithText("Done").performClick()
+        rule.onNodeWithText("ON DECK", ignoreCase = true).assertIsDisplayed()
+    }
+
+    @Test fun longPressFeatureOpensQuickActions() {
+        rule.setContent { TrackrTheme { HomeSample() } }
+        rule.onNodeWithTag("feature-0").performTouchInput { longClick() }
+        rule.onNodeWithText("Watch State").assertIsDisplayed()
     }
 
     @Test fun home() = shot("home") { HomeSample() }

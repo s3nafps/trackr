@@ -63,6 +63,8 @@ internal val LightScheme = lightColorScheme(
 fun TrackrTheme(
     mode: ThemeMode = ThemeMode.DARK,
     style: AppStyle = AppStyle.CINEMA,
+    design: Personalization = Personalization(),
+    update: (Personalization) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val dark = when (mode) {
@@ -71,13 +73,24 @@ fun TrackrTheme(
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
     val signal = style == AppStyle.SIGNAL
-    CompositionLocalProvider(LocalAppStyle provides style) {
+    var scheme = when {
+        signal && dark -> SignalDark
+        signal -> SignalLight
+        dark -> CinemaDark
+        else -> CinemaLight
+    }
+    if (signal && design.accent != Accent.Lime) {
+        val a = design.accent
+        scheme = scheme.copy(
+            primary = if (dark) a.bright else a.deep,
+            primaryContainer = if (dark) androidx.compose.ui.graphics.lerp(Color.Black, a.deep, 0.54f) else a.bright,
+            onPrimaryContainer = if (dark) a.bright else Color.Black,
+        )
+    }
+    if (dark && design.black) scheme = scheme.copy(background = Color.Black, surface = Color.Black)
+    CompositionLocalProvider(LocalAppStyle provides style, LocalDesign provides design, LocalUpdateDesign provides update) {
         MaterialTheme(
-            colorScheme = if (dark) {
-                if (signal) SignalDark else CinemaDark
-            } else {
-                if (signal) SignalLight else CinemaLight
-            },
+            colorScheme = scheme,
             typography = if (signal) SignalTypography else TrackrTypography,
             shapes = if (signal) SignalShapes else TrackrShapes,
             content = content,

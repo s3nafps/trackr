@@ -88,14 +88,15 @@ fun PosterCard(
     posterUrl: String?,
     meta: String,
     modifier: Modifier = Modifier,
-    width: Dp = 148.dp,
+    width: Dp = if (com.trackr.app.ui.theme.LocalDesign.current.compact) 120.dp else 148.dp,
     score: Double? = null,
     overlayLabel: String? = null,
     inList: Boolean = false,
     onToggleList: (() -> Unit)? = null,
+    onHold: (() -> Unit)? = onToggleList,
     onClick: () -> Unit,
 ) {
-    Column(modifier.width(width).trackrPressClick(onClick), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.width(width).trackrPressClick(onClick, hold = onHold), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box {
             PosterImage(posterUrl, Modifier.fillMaxWidth(), contentDescription = title)
             if (score != null && score > 0) RatingBadge(score, Modifier.align(Alignment.TopStart).padding(8.dp))

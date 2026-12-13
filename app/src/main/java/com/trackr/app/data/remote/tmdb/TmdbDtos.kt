@@ -43,7 +43,20 @@ data class TmdbCastDto(
 )
 
 @Serializable
-data class TmdbCredits(val cast: List<TmdbCastDto> = emptyList())
+data class TmdbCredits(val cast: List<TmdbCastDto> = emptyList(), val crew: List<Crew> = emptyList())
+
+@Serializable data class Crew(val name: String, val job: String = "")
+@Serializable data class Images(val logos: List<Logo> = emptyList())
+@Serializable data class Logo(@SerialName("file_path") val path: String, @SerialName("iso_639_1") val language: String? = null)
+@Serializable data class Keywords(val keywords: List<TmdbGenre> = emptyList(), val results: List<TmdbGenre> = emptyList())
+@Serializable data class SeasonEpisodes(val episodes: List<EpisodeInfo> = emptyList())
+@Serializable data class EpisodeInfo(
+    @SerialName("episode_number") val number: Int,
+    val name: String? = null,
+    val overview: String? = null,
+    @SerialName("still_path") val image: String? = null,
+    @SerialName("air_date") val date: String? = null,
+)
 
 @Serializable
 data class TmdbSeasonDto(
@@ -105,6 +118,8 @@ data class TmdbDetail(
     val videos: TmdbVideos? = null,
     val recommendations: TmdbPage<TmdbResult>? = null,
     val similar: TmdbPage<TmdbResult>? = null,
+    val images: Images? = null,
+    val keywords: Keywords? = null,
 )
 
 @Serializable

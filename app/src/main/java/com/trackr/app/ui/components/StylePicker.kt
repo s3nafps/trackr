@@ -45,7 +45,7 @@ internal fun StylePicker(onSelect: (AppStyle) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TrackrTheme(style = style) {
+                TrackrTheme(style = style, design = com.trackr.app.ui.theme.LocalDesign.current) {
                     val palette = MaterialTheme.colorScheme
                     val backdrop = if (signal) listOf(palette.primary, palette.primary)
                     else listOf(Color(0xFF803311), palette.background)

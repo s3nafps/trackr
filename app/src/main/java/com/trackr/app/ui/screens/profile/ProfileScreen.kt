@@ -84,7 +84,7 @@ fun ProfileScreen(
     vm: ProfileViewModel = hiltViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
-    ProfileContent(state, onOpenSettings, onOpenAbout, onSignOut, vm::editUsername, vm::resetEdit, onOpenWrapped)
+    ProfileContent(state, onOpenSettings, onOpenAbout, onSignOut, vm::editUsername, vm::resetEdit, onOpenWrapped, insights = { Insights(state.me, state) })
 }
 
 @Composable
@@ -97,6 +97,7 @@ fun ProfileContent(
     onResetEdit: () -> Unit,
     onOpenWrapped: () -> Unit = {},
     collapsed: Boolean = false,
+    insights: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -146,6 +147,7 @@ fun ProfileContent(
                 }
             }
 
+            insights()
             WrappedBanner(onOpenWrapped)
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

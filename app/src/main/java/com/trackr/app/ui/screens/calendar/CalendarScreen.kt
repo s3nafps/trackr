@@ -144,7 +144,9 @@ private fun EpisodeRow(ep: UpcomingEpisode, zone: ZoneId, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 4.dp)
             .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
-            .trackrPressClick(onClick).padding(10.dp),
+            .trackrPressClick(onClick, hold = com.trackr.app.ui.components.quickAction(
+                com.trackr.app.domain.model.MediaItem(ep.source, ep.externalId, ep.type, ep.title, ep.posterUrl)
+            )).padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         PosterImage(ep.posterUrl, Modifier.width(44.dp), shape = MaterialTheme.shapes.small, contentDescription = ep.title)

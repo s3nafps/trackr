@@ -29,6 +29,7 @@ data class FriendProfileUiState(
     val data: Load<FriendData> = Load.Loading,
     val stats: ProfileStats? = null,
     val together: List<ListEntry> = emptyList(),
+    val compatibility: com.trackr.app.domain.util.Compatibility? = null,
     val removed: Boolean = false,
 )
 
@@ -49,6 +50,7 @@ class FriendProfileViewModel @Inject constructor(
             data = d,
             stats = entries?.let { StatsCalculator.compute(it) },
             together = entries?.let { StatsCalculator.overlap(mine, it) }.orEmpty(),
+            compatibility = entries?.let { com.trackr.app.domain.util.compatibility(mine, it) },
             removed = rem,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FriendProfileUiState())

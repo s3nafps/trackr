@@ -92,7 +92,7 @@ fun MyListScreen(
     MyListContent(
         state, LocalProfile.current?.avatarUrl, onOpenProfile, onDiscover, onOpenEntry,
         vm::setStatus, vm::setType, vm::setSort, vm::toggleGrid, { vm.refresh() }, vm::plusOne, vm::remove, vm::save,
-        onOpenCalendar,
+        onOpenCalendar, onUndo = vm::undo,
     )
 }
 
@@ -114,7 +114,10 @@ fun MyListContent(
     onSave: (ListEntry, ListStatus, Int?, Int) -> Unit,
     onOpenCalendar: () -> Unit = {},
     collapsed: Boolean = false,
+    onUndo: (ListEntry) -> Unit = {},
 ) {
+    val host = remember { androidx.compose.material3.SnackbarHostState() }
+    val log = com.trackr.app.ui.components.rememberLogEpisode(host, onPlusOne, onUndo)
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val editEntry = state.items.firstOrNull { it.key == editing }
     val listState = rememberLazyListState(if (!state.grid && collapsed) 3 else 0)
@@ -193,7 +196,7 @@ fun MyListContent(
                 }
             } else if (state.grid) {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(3), state = gridState, modifier = Modifier.fillMaxSize(),
+                    columns = GridCells.Fixed(if (com.trackr.app.ui.theme.LocalDesign.current.compact) 4 else 3), state = gridState, modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 11.dp, end = 11.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(0.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
@@ -208,7 +211,7 @@ fun MyListContent(
                     }
                     items(state.items, key = { it.key }) { e ->
                         Column(
-                            Modifier.padding(horizontal = 0.dp).trackrPressClick(onClick = { onOpenEntry(e) }).padding(start = 0.dp),
+                            Modifier.padding(horizontal = 0.dp).trackrPressClick(onClick = { onOpenEntry(e) }, hold = { editing = e.key }).padding(start = 0.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Box(Modifier.padding(horizontal = 5.dp)) {
@@ -228,7 +231,7 @@ fun MyListContent(
                     item { header() }
                     items(state.items, key = { it.key }) { e ->
                         ListEntryCard(
-                            e, Modifier.padding(horizontal = 16.dp), onClick = { onOpenEntry(e) }, onPlusOne = { onPlusOne(e) },
+                            e, Modifier.padding(horizontal = 16.dp), onClick = { onOpenEntry(e) }, onPlusOne = { log(e) },
                             onEdit = { editing = e.key }, onRemove = { onRemove(e) }, airsIn = state.airsIn[e.key],
                             seasons = state.seasons[e.key].orEmpty(), aired = state.aired[e.key],
                         )
@@ -236,6 +239,7 @@ fun MyListContent(
                 }
             }
         }
+        androidx.compose.material3.SnackbarHost(host, Modifier.align(Alignment.BottomCenter))
         CollapsedTitleBar(collapse, "Library", avatarUrl, onOpenProfile) {
             IconButton(onClick = onOpenCalendar) {
                 Icon(Icons.Outlined.CalendarMonth, "Upcoming episodes", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -306,14 +310,14 @@ fun ListEntryCard(
         }
     }
     if (signal) {
-        SignalTicket(e, seasons, aired, onClick, onPlusOne, modifier.fillMaxWidth(), airsIn, actions)
+        SignalTicket(e, seasons, aired, onClick, onPlusOne, modifier.fillMaxWidth(), airsIn, actions, onEdit)
         return
     }
     Row(
         modifier.fillMaxWidth()
             .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
             .clip(MaterialTheme.shapes.small)
-            .trackrPressClick(onClick).padding(10.dp),
+            .trackrPressClick(onClick, hold = onEdit).padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box {

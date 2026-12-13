@@ -70,6 +70,9 @@ data class RelatedItem(val relation: String, val item: MediaItem)
 data class SeasonInfo(val number: Int, val name: String, val episodeCount: Int, val year: Int?, val posterUrl: String?)
 
 @Serializable
+data class StreamEpisode(val title: String, val image: String?, val site: String?)
+
+@Serializable
 data class MediaDetail(
     val item: MediaItem,
     val tagline: String? = null,
@@ -89,6 +92,11 @@ data class MediaDetail(
      * doesn't say. Lets the app tell "next episode" from "caught up, waiting for the next one".
      */
     val airedEpisodes: Int? = null,
+    val logoUrl: String? = null,
+    val directors: List<String> = emptyList(),
+    val themes: List<String> = emptyList(),
+    val malId: Int? = null,
+    val animeStreams: List<StreamEpisode> = emptyList(),
 )
 
 /** Result wrapper so UI can render loading/error/content without exceptions leaking. */

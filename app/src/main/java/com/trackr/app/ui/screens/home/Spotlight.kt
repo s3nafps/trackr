@@ -1,6 +1,12 @@
 package com.trackr.app.ui.screens.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.outlined.Tune
+import com.trackr.app.ui.components.Artwork
+import com.trackr.app.ui.components.trackrPressClick
+import com.trackr.app.ui.theme.LocalDesign
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,19 +27,19 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.trackr.app.domain.model.MediaItem
 import com.trackr.app.ui.components.UserAvatar
 import com.trackr.app.ui.components.metaLine
@@ -43,14 +49,12 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @Composable
-internal fun Spotlight(
-    item: MediaItem?,
-    inList: Boolean,
+internal fun HomeHeader(
+    customize: () -> Unit,
     avatarUrl: String?,
     onProfile: () -> Unit,
     onCalendar: () -> Unit,
-    onOpen: (MediaItem) -> Unit,
-    onAdd: (MediaItem) -> Unit,
+
 ) {
     val signal = LocalAppStyle.current == AppStyle.SIGNAL
     val colors = MaterialTheme.colorScheme
@@ -71,6 +75,9 @@ internal fun Spotlight(
                 style = MaterialTheme.typography.labelMedium, color = headerColor,
             )
         }
+        IconButton(onClick = customize) {
+            Icon(Icons.Outlined.Tune, "Customize Home", Modifier.size(20.dp), tint = headerColor)
+        }
         IconButton(onClick = onCalendar) {
             Icon(Icons.Outlined.CalendarMonth, "Release calendar", Modifier.size(20.dp), tint = headerColor)
         }
@@ -78,15 +85,47 @@ internal fun Spotlight(
             UserAvatar(avatarUrl, size = 30.dp)
         }
     }
-    if (item == null) return
+}
+
+@Composable
+internal fun Spotlight(
+    titles: List<MediaItem>, keys: Set<String>, onOpen: (MediaItem) -> Unit, onAdd: (MediaItem) -> Unit,
+) {
+    if (titles.isEmpty()) return
+    key(LocalAppStyle.current) {
+        val pager = rememberPagerState { titles.size }
+        Box {
+            HorizontalPager(pager, key = { titles[it].key }) { index ->
+                val item = titles[index]
+                Feature(item, index, item.key in keys, onOpen, onAdd)
+            }
+            if (titles.size > 1) {
+                Row(Modifier.align(Alignment.TopEnd).padding(12.dp)
+                    .background(Color.Black.copy(alpha = .55f), MaterialTheme.shapes.small).padding(8.dp, 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    repeat(titles.size) { i ->
+                        Box(Modifier.size(if (pager.currentPage == i) 14.dp else 5.dp, 4.dp)
+                            .background(Color.White.copy(alpha = if (pager.currentPage == i) 1f else .45f)))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Feature(item: MediaItem, index: Int, inList: Boolean, onOpen: (MediaItem) -> Unit, onAdd: (MediaItem) -> Unit) {
+    val signal = LocalAppStyle.current == AppStyle.SIGNAL
+    val colors = MaterialTheme.colorScheme
+    val compact = LocalDesign.current.compact
     val ink = if (signal) Color.White else colors.onBackground
-    val base = if (signal) Color(0xFF101016) else colors.background
+    val base = if (signal && colors.background != Color.Black) Color(0xFF101016) else colors.background
     Box(
-        Modifier.fillMaxWidth().heightIn(min = if (signal) 244.dp else 272.dp)
-            .background(colors.primaryContainer).clickable(onClickLabel = "View details") { onOpen(item) },
+        Modifier.testTag("feature-$index").fillMaxWidth().heightIn(min = if (compact) 212.dp else if (signal) 244.dp else 272.dp)
+            .background(colors.primaryContainer).trackrPressClick({ onOpen(item) }, "View details", { onAdd(item) }),
         contentAlignment = Alignment.BottomStart,
     ) {
-        AsyncImage(item.backdropUrl ?: item.posterUrl, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        Artwork(item.backdropUrl ?: item.posterUrl)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(
             0f to Color.Transparent, 0.25f to base.copy(alpha = 0.1f),
             0.46f to base.copy(alpha = 0.64f),
@@ -97,16 +136,16 @@ internal fun Spotlight(
             horizontalAlignment = if (signal) Alignment.Start else Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Spacer(Modifier.height(72.dp))
+            Spacer(Modifier.height(if (compact) 44.dp else 72.dp))
             if (signal) {
                 Text(
-                    "01  /  " + item.type.name, Modifier.background(colors.primary).padding(6.dp, 3.dp),
+                    "0${index + 1}  /  " + item.type.name, Modifier.background(colors.primary).padding(6.dp, 3.dp),
                     color = colors.onPrimary, style = MaterialTheme.typography.labelSmall,
                 )
             }
             Text(
                 if (signal) item.title.uppercase() else item.title, color = ink,
-                style = MaterialTheme.typography.displayMedium,
+                style = if (compact) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displayMedium,
                 textAlign = if (signal) TextAlign.Start else TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )

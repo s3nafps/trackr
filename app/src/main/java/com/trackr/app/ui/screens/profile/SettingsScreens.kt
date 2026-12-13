@@ -83,6 +83,7 @@ fun SettingsScreen(
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text("App style", style = MaterialTheme.typography.headlineSmall)
             StylePicker(onSelect = onStyle)
+            com.trackr.app.ui.components.DisplayControls()
             Text("Appearance", style = MaterialTheme.typography.headlineSmall)
             Column(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)) {
                 listOf(ThemeMode.DARK to "Dark", ThemeMode.LIGHT to "Light", ThemeMode.SYSTEM to "Follow system").forEach { (mode, label) ->
@@ -188,6 +189,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 Text("Streaming availability for movies and TV is provided by JustWatch.", style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { open("https://www.justwatch.com") }) { Text("justwatch.com") }
                 Text("Anime data and cover art are provided by AniList (anilist.co) through its public GraphQL API.", style = MaterialTheme.typography.bodyMedium)
+                Text("Anime episode titles and filler flags come from MyAnimeList via Jikan (jikan.moe). Opening the episode guide sends the anime ID and page number to Jikan.", style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { open("https://anilist.co") }) { Text("anilist.co") }
             }
         }

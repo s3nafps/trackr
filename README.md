@@ -58,6 +58,16 @@ _Rendered headlessly with fake sample data (Robolectric + Roborazzi), so poster 
   JustWatch attribution.
 - **Updates**: opening the app checks GitHub for newer releases. The update dialog lists changes, shows download progress and offers to install the verified APK, since sideloaded apps get no store updates.
 
+## Personalization, episodes and Movie Night
+
+- Use the sliders in the Home header to reorder and hide sections. Swipe the feature art, hold a poster to edit your own tracking, or open **Mood & time** in Tonight’s Pick. Estimated runtimes use the ≈ symbol. Hidden Gems uses TMDB movie ratings and vote counts as a proxy for popularity. Seasonal anime uses AniList’s current quarter.
+- In **Settings**, pick Cinema or Signal, a Signal accent, AMOLED black, spacing, haptics and a launcher icon.
+- In **Episodes**, swipe right or tap a checkbox to mark through that episode. Undo or dismiss before saving. The guide uses the existing sequential count and excludes TV specials. Episode names and stills stay hidden until watched or revealed. Open an episode to discuss it with friends. The discussion number counts from the start of the title.
+- TMDB supplies TV season details. AniList supplies anime connections, characters, studios and available streaming metadata. The anime episode guide requests the public MyAnimeList ID and page from Jikan over HTTPS without account credentials. Missing metadata leaves numbered rows usable. A filler indicator only appears when confirmed. Streaming availability and sub/dub release dates vary by region. Save confirmed dates in title details. These dates remain on the device until sign-out. **Leaving soon** shows saved deadlines within 30 days.
+- **Profile** supports four favorites and a library banner. Save and share publishes the selection to accepted friends. Failed saves stay local until sign-out, and you can retry from Edit. The monthly calendar and share text use logged watch history. Credits summarize distinct titles from up to 200 recently updated watched entries with cached details. Friend taste match uses the average absolute difference on jointly rated titles, normalized across the 1–10 scale.
+- In **Friends → Shared lists**, create a group, nominate titles via **Add to a shared list**, and open **Movie Night**. Members vote with swipes or buttons. A match requires everyone’s yes vote and at least two members. The owner can schedule one event per list. Refresh for the latest votes and schedule. Each attendee can add a copy to Calendar and set a reminder there. Calendar copies are independent of subsequent changes.
+- The [Supabase workflow](supabase/README.md) deploys the Movie Night migration for votes, schedules, episode discussions and shared profile choices. The migration adds tables and policies without changing existing list entries. Run `supabase/tests/movie_night_test.sql` on a disposable instance to check membership, privacy and ownership. It rolls back on success.
+
 ## Setup
 Requirements: JDK 17, Android SDK (platform 35, build-tools 35). `export ANDROID_HOME=/path/to/sdk`.
 
@@ -69,8 +79,7 @@ Requirements: JDK 17, Android SDK (platform 35, build-tools 35). `export ANDROID
    SUPABASE_ANON_KEY=<anon/publishable key>
    GOOGLE_WEB_CLIENT_ID=<Google *Web* OAuth client id>
    ```
-2. Supabase: apply `supabase/migrations/*.sql` in order (the last one adds the social tables to the `supabase_realtime`
-   publication for live updates), enable the **Google** provider (web client id + secret; leave
+2. For a new Supabase project, apply the baseline through `20261102000001` in order, then follow the [database deployment guide](supabase/README.md) for newer migrations. Enable the **Google** provider (web client id + secret; leave
    *Skip nonce checks* off). `supabase/tests/rls_test.sql`, `social_test.sql` and `shared_lists_test.sql` verify RLS; each
    ends with an intentional error (`…_TESTS_PASSED`) so everything it creates is rolled back.
 3. Google Cloud: OAuth consent screen (Testing) with your friends' Gmail addresses as test users; a **Web** client

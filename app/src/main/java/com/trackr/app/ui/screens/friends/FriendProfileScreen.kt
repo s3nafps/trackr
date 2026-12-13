@@ -3,6 +3,9 @@ package com.trackr.app.ui.screens.friends
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import com.trackr.app.ui.components.trackrPressClick
+import com.trackr.app.ui.components.quickAction
+import com.trackr.app.domain.util.summary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,7 +70,16 @@ import com.trackr.app.ui.theme.color
 fun FriendProfileScreen(onBack: () -> Unit, onOpenEntry: (ListEntry) -> Unit, vm: FriendProfileViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.removed) { if (state.removed) onBack() }
-    FriendProfileContent(state, onBack, onOpenEntry, vm::load, vm::removeFriend)
+    val extra: com.trackr.app.ui.screens.social.CompanionViewModel = hiltViewModel()
+    FriendProfileContent(state, onBack, onOpenEntry, vm::load, vm::removeFriend) { friend ->
+        var showcase by remember(friend.profile.id) { mutableStateOf<com.trackr.app.data.repository.Showcase?>(null) }
+        LaunchedEffect(friend.profile.id) {
+            try { showcase = extra.repo.showcase(friend.profile.id) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { /* Friend profiles also work without the optional showcase table. */ }
+        }
+        showcase?.let { com.trackr.app.ui.screens.profile.ShowcaseArt(it, friend.entries, onOpenEntry) }
+    }
 }
 
 @Composable
@@ -77,6 +89,7 @@ fun FriendProfileContent(
     onOpenEntry: (ListEntry) -> Unit,
     onRetry: () -> Unit,
     onRemove: () -> Unit,
+    showcase: @Composable (FriendData) -> Unit = {},
 ) {
     var status by rememberSaveable { mutableStateOf(ListStatus.WATCHING) }
     var confirm by rememberSaveable { mutableStateOf(false) }
@@ -116,6 +129,11 @@ fun FriendProfileContent(
                                     Text("${d.data.entries.size} titles tracked", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
+                            showcase(d.data)
+                            state.compatibility?.let { match ->
+                                Text("${match.percent}% taste match · ${match.count} titles rated by both of you",
+                                    style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                            }
                             state.stats?.let { StatGrid(it) }
                             WatchTogether(state.together, onOpenEntry)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -129,7 +147,7 @@ fun FriendProfileContent(
                         EmptyState(Icons.Outlined.Handshake, "Nothing here", "${d.data.profile.username} has no titles marked ${status.label.lowercase()}.")
                     }
                     items(entries, key = { it.key }) { e ->
-                        Column(Modifier.clickable { onOpenEntry(e) }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.trackrPressClick({ onOpenEntry(e) }, hold = quickAction(e.summary())), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box {
                                 PosterImage(e.posterUrl, Modifier.fillMaxWidth(), contentDescription = e.title)
                                 e.rating?.let { RatingBadge(it.toDouble(), Modifier.align(Alignment.TopStart).padding(6.dp)) }
@@ -196,7 +214,7 @@ private fun WatchTogether(shared: List<ListEntry>, onOpen: (ListEntry) -> Unit) 
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(shared, key = { it.key }) { e ->
-                    Column(Modifier.width(88.dp).clickable { onOpen(e) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.width(88.dp).trackrPressClick({ onOpen(e) }, hold = quickAction(e.summary())), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         PosterImage(e.posterUrl, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, contentDescription = e.title)
                         Text(e.title, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }

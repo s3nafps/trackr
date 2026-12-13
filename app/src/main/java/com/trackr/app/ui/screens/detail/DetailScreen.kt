@@ -5,6 +5,9 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clipToBounds
+import com.trackr.app.ui.components.Artwork
+import com.trackr.app.domain.util.timeline
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -153,6 +156,13 @@ fun DetailScreen(
                 history = history,
                 onWatchAgain = vm::startRewatch,
                 onRewatchCount = vm::setRewatchCount,
+                saveEpisodes = { progress ->
+                    val status = if (progress == d.data.item.totalEpisodes && d.data.item.airingEpisode == null &&
+                        (d.data.item.type != MediaType.TV || d.data.status in listOf("Ended", "Canceled")))
+                        ListStatus.COMPLETED else ListStatus.WATCHING
+                    vm.save(status, state.entry?.rating, progress)
+                    if (status == ListStatus.WATCHING) ensureNotifications {}
+                },
             )
         }
         // Floating back button
@@ -206,6 +216,7 @@ fun DetailContent(
     history: List<WatchHistory.Line> = emptyList(),
     onWatchAgain: (() -> Unit)? = null,
     onRewatchCount: ((Int) -> Unit)? = null,
+    saveEpisodes: ((Int) -> Unit)? = null,
 ) {
     val item = detail.item
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -213,13 +224,14 @@ fun DetailContent(
     val signal = LocalAppStyle.current == AppStyle.SIGNAL
     val colors = MaterialTheme.colorScheme
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 32.dp)) {
       Box(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(300.dp).background(colors.primaryContainer)) {
-            AsyncImage(
-                model = item.backdropUrl ?: item.posterUrl, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+        Box(Modifier.fillMaxWidth().height(300.dp).clipToBounds().background(colors.primaryContainer)) {
+            Artwork(item.backdropUrl ?: item.posterUrl) { if (signal) 0f else scroll.value * .23f }
+            if (!signal && detail.logoUrl != null) {
+                AsyncImage(detail.logoUrl, item.title, Modifier.align(Alignment.Center).width(204.dp).height(76.dp), contentScale = ContentScale.Fit)
+            }
             if (!signal) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                     0.32f to Color.Transparent, 0.79f to colors.background.copy(alpha = 0.94f), 1f to colors.background,
@@ -298,6 +310,7 @@ fun DetailContent(
                     }
                 }
             }
+            if (item.type != MediaType.MOVIE) EpisodeLaunch(detail, entry, saveEpisodes)
             if (onAddToShared != null) {
                 Row(
                     Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onAddToShared).padding(vertical = 4.dp),
@@ -361,6 +374,7 @@ fun DetailContent(
             InfoCard(detail)
 
             WatchSection(detail.watch, onOpenUrl)
+            if (saveEpisodes != null) com.trackr.app.ui.components.EditDates(item)
 
             if (state.friends.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -390,7 +404,10 @@ fun DetailContent(
 
             if (entry != null) YourHistory(entry, history, nowMillis, onWatchAgain, onRewatchCount)
 
-            if (detail.related.isNotEmpty()) PosterRow("Related", detail.related.map { it.item to it.relation }, onOpenItem)
+            if (item.type == MediaType.ANIME && detail.timeline().isNotEmpty())
+                PosterRow("Watch order", detail.timeline(), onOpenItem)
+            val related = if (item.type == MediaType.ANIME) detail.related.filterNot { it.relation in setOf("Sequel", "Prequel") } else detail.related
+            if (related.isNotEmpty()) PosterRow("Related", related.map { it.item to it.relation }, onOpenItem)
 
             if (detail.seasons.isNotEmpty()) {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -496,7 +513,7 @@ private fun PosterRow(title: String, posters: List<Pair<MediaItem, String?>>, on
             items(posters, key = { it.first.key }) { (item, label) ->
                 PosterCard(
                     title = item.title, posterUrl = item.posterUrl, meta = item.metaLine(), width = 120.dp,
-                    score = item.score, overlayLabel = label, onClick = { onOpenItem(item) },
+                    score = item.score, overlayLabel = label, onHold = com.trackr.app.ui.components.quickAction(item), onClick = { onOpenItem(item) },
                 )
             }
         }

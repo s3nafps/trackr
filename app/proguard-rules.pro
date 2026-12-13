@@ -19,6 +19,7 @@
 
 # Retrofit service interfaces (generic return types read reflectively)
 -keep interface com.trackr.app.data.remote.tmdb.TmdbApi { *; }
+-keep interface com.trackr.app.data.repository.Jikan { *; }
 -dontwarn retrofit2.KotlinExtensions
 -dontwarn retrofit2.KotlinExtensions$*
 

@@ -2,8 +2,14 @@ package com.trackr.app.ui.navigation
 
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -91,7 +97,10 @@ fun TrackrNavHost(
 
     fun openDetail(item: MediaItem) = nav.navigate(Routes.detail(item.source.key, item.type.key, item.externalId))
 
+    val immersive = dest?.route == Routes.DETAIL && LocalAppStyle.current == AppStyle.CINEMA
     Scaffold(
+        contentWindowInsets = if (immersive) ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+            else ScaffoldDefaults.contentWindowInsets,
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (activeTab != null) {
@@ -131,6 +140,8 @@ fun TrackrNavHost(
             }
             composable(
                 Routes.DETAIL,
+                enterTransition = { fadeIn(tween(200)) + scaleIn(tween(260), initialScale = .94f) },
+                popExitTransition = { fadeOut(tween(160)) + scaleOut(tween(180), targetScale = .96f) },
                 arguments = listOf(
                     navArgument("source") { type = NavType.StringType },
                     navArgument("type") { type = NavType.StringType },

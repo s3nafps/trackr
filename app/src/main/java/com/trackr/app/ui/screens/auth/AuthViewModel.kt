@@ -40,6 +40,7 @@ class AuthViewModel @Inject constructor(
     private val profiles: ProfileRepository,
     private val lists: com.trackr.app.data.repository.ListRepository,
     private val airing: com.trackr.app.data.repository.AiringRepository,
+    private val prefs: com.trackr.app.data.local.UserPrefs? = null,
 ) : ViewModel() {
     val me: StateFlow<Profile?> = profiles.me
 
@@ -178,6 +179,7 @@ class AuthViewModel @Inject constructor(
         try {
             runCatching { lists.clearLocal() }
             runCatching { airing.clearAll() }
+            runCatching { prefs?.clearCompanionData() }
             profiles.clearMe()
         } finally {
             _state.update { it.copy(busy = false) }

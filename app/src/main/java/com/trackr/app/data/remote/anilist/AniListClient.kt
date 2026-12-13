@@ -30,6 +30,13 @@ class AniListClient @Inject constructor(private val apollo: ApolloClient) {
         return d
     }
 
+    suspend fun season(quarter: Int, year: Int): MediaPage {
+        val season = com.trackr.app.anilist.type.MediaSeason.valueOf(listOf("WINTER", "SPRING", "SUMMER", "FALL")[quarter])
+        val rows = apollo.query(com.trackr.app.anilist.AnimeSeasonQuery(season, year)).execute().dataOrThrow().Page
+        return MediaPage(rows?.media.orEmpty().filterNotNull().filter { it.mediaFields.isAdult != true }
+            .map { AniListMapper.toItem(it.mediaFields) }, false)
+    }
+
     suspend fun trending(page: Int = 1, perPage: Int = 20): MediaPage = browse(MediaSort.TRENDING_DESC, page, perPage)
 
     /** All-time most popular anime, optionally in one AniList [genre]. */

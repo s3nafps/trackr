@@ -222,7 +222,7 @@ fun RecommendSheet(title: String, state: RecommendState, onSend: (friendId: Stri
 @Composable
 fun RecommendationCard(r: Recommendation, onOpen: () -> Unit, onDismiss: () -> Unit) {
     Column(
-        Modifier.width(150.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onOpen).padding(10.dp),
+        Modifier.width(150.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer).trackrPressClick(onOpen, hold = quickAction(r.item)).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box {

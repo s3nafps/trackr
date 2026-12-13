@@ -177,6 +177,14 @@ class ListRepository @Inject constructor(
         update(current, status = status, progress = next)
     }
 
+    /** An older action must not reverse a later correction, rewatch or removal. */
+    suspend fun undoIncrement(before: ListEntry) {
+        val current = dao.get(before.source.key, before.externalId)?.takeIf { !it.deleted }?.toDomain() ?: return
+        if (current.progress != before.progress + 1 || current.rewatchCount != before.rewatchCount ||
+            current.status !in setOf(ListStatus.WATCHING, ListStatus.COMPLETED)) return
+        update(current, status = before.status, progress = before.progress)
+    }
+
     suspend fun remove(entry: ListEntry) {
         val existing = dao.get(entry.source.key, entry.externalId) ?: return
         dao.upsert(existing.copy(deleted = true, dirty = true, updatedAt = System.currentTimeMillis()))

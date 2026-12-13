@@ -61,6 +61,24 @@ class ListHistoryTest {
         assertTrue("setting the count logs nothing", lines().isEmpty())
     }
 
+    @Test fun `undo removes only the latest increment and preserves ratings`() = runTest {
+        repo.save(show, ListStatus.WATCHING, 7, 1)
+        val before = entry()
+        repo.incrementProgress(before)
+        repo.update(entry(), rating = 8)
+        repo.undoIncrement(before)
+        assertEquals(1, entry().progress)
+        assertEquals(8, entry().rating)
+        assertEquals(1, lines().size)
+        repo.incrementProgress(entry())
+        repo.incrementProgress(entry())
+        repo.undoIncrement(before)
+        assertEquals(3, entry().progress)
+        repo.remove(entry())
+        repo.undoIncrement(before)
+        assertTrue(repo.entry(show).first() == null)
+    }
+
     @Test fun `removing a title clears its history`() = runTest {
         repo.save(show, ListStatus.WATCHING, null, 2)
         repo.remove(entry())

@@ -9,6 +9,13 @@ private const val HOME_RELEASE_FILTERS =
     "sort_by=popularity.desc&with_original_language=en&vote_average.gte=6&include_adult=false"
 
 interface TmdbApi {
+    @GET("tv/{id}/season/{season}")
+    suspend fun season(@Path("id") id: Int, @Path("season") season: Int): SeasonEpisodes
+
+    // Vote count is a bounded proxy for popularity. The rating filter is applied before pagination.
+    @GET("discover/movie?sort_by=vote_average.desc&vote_count.gte=100&vote_count.lte=1500&vote_average.gte=7.5&include_adult=false")
+    suspend fun gems(): TmdbPage<TmdbResult>
+
     @GET("trending/movie/week")
     suspend fun trendingMovies(@Query("page") page: Int = 1): TmdbPage<TmdbResult>
 
@@ -74,9 +81,9 @@ interface TmdbApi {
         @Query("page") page: Int = 1,
     ): TmdbPage<TmdbResult>
 
-    @GET("movie/{id}?append_to_response=credits,release_dates,watch/providers,videos,recommendations,similar")
+    @GET("movie/{id}?append_to_response=credits,release_dates,watch/providers,videos,recommendations,similar,images,keywords&include_image_language=en,null")
     suspend fun movieDetail(@Path("id") id: Int): TmdbDetail
 
-    @GET("tv/{id}?append_to_response=credits,content_ratings,watch/providers,videos,recommendations,similar")
+    @GET("tv/{id}?append_to_response=credits,content_ratings,watch/providers,videos,recommendations,similar,images,keywords&include_image_language=en,null")
     suspend fun tvDetail(@Path("id") id: Int): TmdbDetail
 }

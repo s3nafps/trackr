@@ -42,6 +42,7 @@ data class ForYouRow(
     val items: List<MediaItem> = emptyList(),
     /** Titles of the liked titles the picks are based on, for the "Because you liked …" line. */
     val because: List<String> = emptyList(),
+    val reasons: Map<String, String> = emptyMap(),
     val loading: Boolean = false,
 )
 
@@ -53,6 +54,8 @@ data class HomeUiState(
     /** Season episode counts per entry key, for "S2 · E5" on Continue Watching. */
     val aired: Map<String, Int> = emptyMap(),
     val seasons: Map<String, List<Int>> = emptyMap(),
+    val entries: Map<String, ListEntry> = emptyMap(),
+    val metadata: Map<String, com.trackr.app.domain.model.TitleMeta> = emptyMap(),
     val listKeys: Set<String> = emptySet(),
 ) {
     fun section(s: HomeSection): PageState = sections[s] ?: PageState()
@@ -144,8 +147,15 @@ class HomeViewModel @Inject constructor(
         val listKeys = entries.map { it.key }.toSet()
         HomeUiState(
             sections = secs,
+            entries = entries.associateBy { it.key },
+            metadata = meta,
             forYou = ForYouRow(
                 items = (recs as? Load.Success)?.data?.let { ForYou.rank(it, listKeys) }.orEmpty(),
+                reasons = buildMap {
+                    (recs as? Load.Success)?.data?.forEachIndexed { index, items ->
+                        items.forEach { putIfAbsent(it.key, seeds[index].title) }
+                    }
+                },
                 because = seeds.map { it.title },
                 loading = recs is Load.Loading && seeds.isNotEmpty(),
             ),
@@ -176,6 +186,10 @@ class HomeViewModel @Inject constructor(
     fun track(item: MediaItem, status: ListStatus, rating: Int?, progress: Int) {
         viewModelScope.launch { lists.save(item, status, rating, progress) }
     }
+
+    suspend fun chart(seasonal: Boolean) = media.chart(seasonal)
+
+    fun undo(entry: ListEntry) { viewModelScope.launch { lists.undoIncrement(entry) } }
 
     fun plusOne(entry: ListEntry) {
         viewModelScope.launch { lists.incrementProgress(entry, titleMeta.all.first()[entry.key]?.airedEpisodes) }

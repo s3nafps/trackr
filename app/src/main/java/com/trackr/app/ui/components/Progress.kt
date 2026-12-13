@@ -16,8 +16,10 @@ fun TrackrProgressBar(
     fraction: Float,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
+    track: Color = MaterialTheme.colorScheme.outline,
 ) {
-    Box(modifier.fillMaxWidth().height(4.dp).background(MaterialTheme.colorScheme.outline)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(color))
+    val progress = androidx.compose.animation.core.animateFloatAsState(fraction.coerceIn(0f, 1f), label = "watched")
+    Box(modifier.fillMaxWidth().height(4.dp).background(track)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(progress.value).background(color))
     }
 }

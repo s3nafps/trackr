@@ -30,7 +30,9 @@ class SignOutAiringTest {
         val profiles = mockk<ProfileRepository>(relaxed = true) { every { me } returns MutableStateFlow<Profile?>(null) }
         val lists = mockk<ListRepository>(relaxed = true)
         val airing = mockk<AiringRepository>(relaxed = true)
-        AuthViewModel(auth, profiles, lists, airing).signOut()
+        val prefs = mockk<com.trackr.app.data.local.UserPrefs>(relaxed = true)
+        AuthViewModel(auth, profiles, lists, airing, prefs).signOut()
+        coVerify(exactly = 1) { prefs.clearCompanionData() }
         coVerify { lists.clearLocal() }
         coVerify(exactly = 1) { airing.clearAll() }
     }

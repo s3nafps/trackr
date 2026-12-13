@@ -55,15 +55,17 @@ fun AppRoot(
         AppState.SignedOut -> LoginScreen(state, onGoogle = vm::signInWithGoogle, onStyle = onStyle)
         is AppState.NeedsUsername -> UsernameScreen(state, app.profile.username, vm::submitUsername)
         is AppState.Ready -> CompositionLocalProvider(LocalProfile provides (me ?: app.profile)) {
-            TrackrNavHost(
-                onStyle = onStyle,
-                onSignOut = { vm.signOut() },
-                deletion = AccountDeletion(state.deletingAccount, state.deleteError, vm::deleteAccount, vm::dismissDeleteError),
-                openTarget = openTarget,
-                onTargetOpened = onTargetOpened,
-                openFriends = openFriends,
-                onFriendsOpened = onFriendsOpened,
-            )
+            com.trackr.app.ui.components.QuickTracking((me ?: app.profile)?.id) {
+                TrackrNavHost(
+                    onStyle = onStyle,
+                    onSignOut = { vm.signOut() },
+                    deletion = AccountDeletion(state.deletingAccount, state.deleteError, vm::deleteAccount, vm::dismissDeleteError),
+                    openTarget = openTarget,
+                    onTargetOpened = onTargetOpened,
+                    openFriends = openFriends,
+                    onFriendsOpened = onFriendsOpened,
+                )
+            }
         }
     }
 }

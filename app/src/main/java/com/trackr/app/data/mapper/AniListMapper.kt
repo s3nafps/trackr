@@ -56,6 +56,11 @@ object AniListMapper {
             item = base,
             status = m.mediaFields.status?.rawValue?.lowercase()?.replace('_', ' ')?.replaceFirstChar { it.uppercase() },
             cast = cast,
+            malId = m.idMal,
+            themes = m.tags.orEmpty().filterNotNull().filter { it.isGeneralSpoiler != true && it.isMediaSpoiler != true }.map { it.name }.take(10),
+            animeStreams = m.streamingEpisodes.orEmpty().filterNotNull().mapNotNull { episode ->
+                episode.title?.let { com.trackr.app.domain.model.StreamEpisode(it, episode.thumbnail, episode.site) }
+            },
             studios = m.mediaFields.studios?.nodes.orEmpty().filterNotNull().map { it.name },
             watch = watchOptions(
                 m.externalLinks.orEmpty().filterNotNull().map {

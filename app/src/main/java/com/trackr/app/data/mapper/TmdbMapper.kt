@@ -144,6 +144,9 @@ object TmdbMapper {
             airingDateOnly = airingAt != null,
         )
         return MediaDetail(
+            logoUrl = poster(d.images?.logos?.firstOrNull { it.language == "en" }?.path),
+            directors = d.credits?.crew.orEmpty().filter { it.job == "Director" }.map { it.name }.distinct(),
+            themes = d.keywords?.let { it.keywords + it.results }.orEmpty().map { it.name }.take(10),
             item = item,
             tagline = d.tagline?.takeIf { it.isNotBlank() },
             status = d.status,

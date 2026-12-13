@@ -237,8 +237,10 @@ fun SharedListScreen(onBack: () -> Unit, onOpenTitle: (MediaItem) -> Unit, vm: S
 
 @Composable
 fun SharedListContent(state: SharedListUiState, onBack: () -> Unit, onOpenTitle: (MediaItem) -> Unit, actions: SharedListActions) {
+    var movieNight by rememberSaveable { mutableStateOf(false) }
     val list = (state.list as? Load.Success)?.data
     val items = (state.items as? Load.Success)?.data.orEmpty()
+    if (movieNight && list != null) MovieNight(list, items.map { it.item }, { movieNight = false })
     var menu by remember { mutableStateOf(false) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -273,6 +275,9 @@ fun SharedListContent(state: SharedListUiState, onBack: () -> Unit, onOpenTitle:
                                     "${l.data.members.size} ${if (l.data.members.size == 1) "member" else "members"}",
                                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                                 )
+                            }
+                            androidx.compose.material3.OutlinedButton({ movieNight = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Movie Night  ·  Swipe, vote & schedule")
                             }
                             Button(onClick = actions.pickForUs, enabled = items.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Outlined.Casino, null, Modifier.size(18.dp))
@@ -324,7 +329,7 @@ fun SharedListContent(state: SharedListUiState, onBack: () -> Unit, onOpenTitle:
 @Composable
 private fun SharedItemRow(item: SharedListItem, onOpen: () -> Unit, onRemove: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small).trackrPressClick(onOpen).padding(10.dp),
+        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small).trackrPressClick(onOpen, hold = com.trackr.app.ui.components.quickAction(item.item)).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         PosterImage(item.item.posterUrl, Modifier.width(52.dp), shape = MaterialTheme.shapes.small, contentDescription = item.item.title)

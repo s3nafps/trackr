@@ -233,7 +233,7 @@ private fun SharedListsEntry(onClick: () -> Unit) {
         Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
             Text("Shared watchlists", style = MaterialTheme.typography.titleSmall)
-            Text("Build lists with friends and let Trackr pick", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Nominate, vote and schedule a Movie Night", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -347,7 +347,7 @@ fun ActivityCard(
             if (e.status == ListStatus.WATCHING) StatusBadge(ListStatus.WATCHING)
         }
         Row(
-            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh).trackrPressClick(onClick).padding(12.dp),
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh).trackrPressClick(onClick, hold = com.trackr.app.ui.components.quickAction(e.toMediaItem())).padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             PosterImage(e.posterUrl, Modifier.width(64.dp), shape = MaterialTheme.shapes.small, contentDescription = e.title)

@@ -308,7 +308,11 @@ fun BrowseTrackSheet(
 ) {
     var detail by remember(item.key) { mutableStateOf<MediaDetail?>(null) }
     LaunchedEffect(item.key) { detail = trackingDetail(item) }
-    val title = detail?.item ?: item
+    val title = detail?.item ?: item.copy(
+        totalEpisodes = item.totalEpisodes ?: entry?.totalEpisodes,
+        backdropUrl = item.backdropUrl ?: entry?.backdropUrl,
+        posterUrl = item.posterUrl ?: entry?.posterUrl,
+    )
     TrackSheet(title, entry, onDismiss, { status, rating, progress -> onSave(title, status, rating, progress) },
         seasons = SeasonProgress.regular(detail?.seasons.orEmpty()), aired = detail?.airedEpisodes)
 }

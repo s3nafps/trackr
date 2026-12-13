@@ -40,7 +40,9 @@ internal fun SignalTicket(
     modifier: Modifier = Modifier,
     airsIn: String? = null,
     menu: @Composable () -> Unit = {},
+    hold: (() -> Unit)? = null,
 ) {
+    val compact = com.trackr.app.ui.theme.LocalDesign.current.compact
     val paper = Color(0xFFF6F3E7)
     val ink = Color(0xFF17181B)
     val canvas = MaterialTheme.colorScheme.background
@@ -48,7 +50,7 @@ internal fun SignalTicket(
     val canLog = entry.status == ListStatus.WATCHING && entry.mediaType != MediaType.MOVIE &&
         (limit == null || entry.progress < limit)
     Row(
-        modifier.background(paper).trackrPressClick(onClick).drawWithContent {
+        modifier.background(paper).trackrPressClick(onClick, hold = hold).drawWithContent {
             drawContent()
             val radius = 6.dp.toPx()
             drawCircle(canvas, radius, Offset(0f, center.y))
@@ -56,7 +58,7 @@ internal fun SignalTicket(
         }.padding(end = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        PosterImage(entry.posterUrl, Modifier.width(76.dp), aspect = 0.78f)
+        PosterImage(entry.posterUrl, Modifier.width(if (compact) 60.dp else 76.dp), aspect = 0.78f)
         Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 entry.title.uppercase(), color = ink, style = MaterialTheme.typography.titleLarge,
@@ -71,6 +73,7 @@ internal fun SignalTicket(
                 listOfNotNull(status, entry.rating?.let { "$it/10" }).joinToString("  /  "),
                 style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace, color = ink,
             )
+            if (entry.totalEpisodes != null && entry.progress > 0) TrackrProgressBar(entry.fraction, color = ink, track = ink.copy(alpha = .18f))
             if (airsIn != null) Text(airsIn, style = MaterialTheme.typography.bodySmall, color = ink)
         }
         Box(Modifier.width(1.dp).height(76.dp).drawWithContent {

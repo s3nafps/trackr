@@ -14,6 +14,9 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ThemeViewModel @Inject constructor(private val prefs: UserPrefs) : ViewModel() {
+    val design = prefs.design.stateIn(viewModelScope, SharingStarted.Eagerly, com.trackr.app.ui.theme.Personalization())
+    fun setDesign(value: com.trackr.app.ui.theme.Personalization) { viewModelScope.launch { prefs.setDesign(value) } }
+
     val style = prefs.appStyle.stateIn(viewModelScope, SharingStarted.Eagerly, AppStyle.CINEMA)
     fun setStyle(style: AppStyle) { viewModelScope.launch { prefs.setAppStyle(style) } }
 

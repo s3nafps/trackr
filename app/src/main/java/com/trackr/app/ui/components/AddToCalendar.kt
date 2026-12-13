@@ -9,13 +9,12 @@ import java.time.ZoneOffset
 
 /** Opens the calendar app with a new event for an episode. The calendar app saves it, so no calendar permission is needed. */
 object AddToCalendar {
-    private const val HALF_HOUR_MS = 30 * 60_000L
     private const val DAY_MS = 24 * 60 * 60_000L
 
     /** [dateOnly] episodes (only the day is known) become all-day events. */
     fun add(
         context: Context, title: String, season: Int?, episode: Int?, airAtMillis: Long, dateOnly: Boolean,
-        zone: ZoneId = ZoneId.systemDefault(),
+        zone: ZoneId = ZoneId.systemDefault(), durationMinutes: Int = 30,
     ) {
         val label = listOfNotNull(season?.let { "Season $it" }, episode?.let { "Episode $it" }).joinToString(", ")
         val intent = Intent(Intent.ACTION_INSERT)
@@ -30,7 +29,7 @@ object AddToCalendar {
                 .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, begin + DAY_MS)
         } else {
             intent.putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, airAtMillis)
-                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, airAtMillis + HALF_HOUR_MS)
+                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, airAtMillis + durationMinutes * 60_000L)
         }
         // No calendar app installed is not worth a crash.
         runCatching { context.startActivity(intent) }

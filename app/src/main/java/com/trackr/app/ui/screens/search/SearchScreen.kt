@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
+import com.trackr.app.ui.components.trackrPressClick
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
@@ -314,7 +315,7 @@ private fun DiscoveryTile(
 ) {
     val signal = LocalAppStyle.current == AppStyle.SIGNAL
     val colors = MaterialTheme.colorScheme
-    Column(modifier.clickable { onOpen(item) }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.trackrPressClick({ onOpen(item) }, hold = { onTrack(item) }), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box {
             PosterImage(
                 if (wide) item.backdropUrl ?: item.posterUrl else item.posterUrl, Modifier.fillMaxWidth(),

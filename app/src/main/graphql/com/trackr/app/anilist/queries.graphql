@@ -23,6 +23,12 @@ query BrowseAnime($page: Int = 1, $perPage: Int = 20, $sort: [MediaSort] = [TREN
   }
 }
 
+query AnimeSeason($season: MediaSeason!, $year: Int!) {
+  Page(page: 1, perPage: 24) {
+    media(type: ANIME, season: $season, seasonYear: $year, sort: POPULARITY_DESC, isAdult: false) { ...MediaFields }
+  }
+}
+
 query AiringThisWeek($from: Int!, $to: Int!, $perPage: Int = 30) {
   Page(page: 1, perPage: $perPage) {
     airingSchedules(airingAt_greater: $from, airingAt_lesser: $to, sort: TIME) {
@@ -43,6 +49,9 @@ query SearchAnime($search: String!, $page: Int = 1, $perPage: Int = 20) {
 query AnimeDetail($id: Int!) {
   Media(id: $id, type: ANIME) {
     ...MediaFields
+    idMal
+    tags { name isMediaSpoiler isGeneralSpoiler }
+    streamingEpisodes { title thumbnail site }
     description(asHtml: false)
     season
     externalLinks { site url type icon color isDisabled }

@@ -86,6 +86,16 @@ class MediaRepository @Inject constructor(
         }
     }
 
+    suspend fun chart(seasonal: Boolean): List<MediaItem> {
+        val today = java.time.LocalDate.now()
+        val quarter = (today.monthValue - 1) / 3
+        return if (seasonal) cached("season:${today.year}:$quarter", false) { anilist.season(quarter, today.year) }.items
+        else cached("hidden-movies", false) { tmdb.gems().toPage(MediaType.MOVIE) }.items
+    }
+
+    suspend fun cachedDetail(entry: ListEntry) =
+        savedDetails.get("${entry.source.key}:${entry.mediaType}:${entry.externalId}:${deviceRegion()}")
+
     suspend fun trendingMovies(force: Boolean = false) = trending(MediaType.MOVIE, 1, force).items
     suspend fun trendingTv(force: Boolean = false) = trending(MediaType.TV, 1, force).items
     suspend fun trendingAnime(force: Boolean = false) = trending(MediaType.ANIME, 1, force).items

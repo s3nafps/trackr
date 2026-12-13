@@ -65,7 +65,7 @@ fun MediaResultCard(
         modifier.fillMaxWidth()
             .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
             .clip(MaterialTheme.shapes.small)
-            .trackrPressClick(onClick).padding(10.dp),
+            .trackrPressClick(onClick, hold = onTrack).padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box {
@@ -131,15 +131,16 @@ fun ContinueWatchingCard(
     onClick: () -> Unit,
     onPlusOne: () -> Unit,
     modifier: Modifier = Modifier,
-    width: Dp = 164.dp,
+    width: Dp = if (com.trackr.app.ui.theme.LocalDesign.current.compact) 144.dp else 164.dp,
+    onHold: (() -> Unit)? = null,
     aired: Int? = null,
     seasons: List<Int> = emptyList(),
 ) {
     if (LocalAppStyle.current == AppStyle.SIGNAL) {
-        SignalTicket(entry, seasons, aired, onClick, onPlusOne, modifier.padding(horizontal = 16.dp).fillMaxWidth())
+        SignalTicket(entry, seasons, aired, onClick, onPlusOne, modifier.padding(horizontal = 16.dp).fillMaxWidth(), hold = onHold)
         return
     }
-    Column(modifier.width(width).clip(MaterialTheme.shapes.small).trackrPressClick(onClick)) {
+    Column(modifier.width(width).clip(MaterialTheme.shapes.small).trackrPressClick(onClick, hold = onHold)) {
         PosterImage(entry.backdropUrl ?: entry.posterUrl, Modifier.fillMaxWidth(), aspect = 1.6f)
         TrackrProgressBar(entry.fraction, color = MaterialTheme.colorScheme.primary)
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -195,13 +196,13 @@ fun airingLabel(airingAtEpoch: Long?, nowMillis: Long = System.currentTimeMillis
 
 /** "Airing this week" card. */
 @Composable
-fun AiringCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 250.dp) {
+fun AiringCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 250.dp, onHold: (() -> Unit)? = null) {
     val label = airingLabel(item.airingAtEpoch)
     Row(
         modifier.width(width)
             .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
             .clip(MaterialTheme.shapes.small)
-            .trackrPressClick(onClick).padding(10.dp),
+            .trackrPressClick(onClick, hold = onHold).padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         PosterImage(item.posterUrl, Modifier.width(56.dp), shape = MaterialTheme.shapes.small, contentDescription = item.title)

@@ -124,6 +124,7 @@ class MyListViewModel @Inject constructor(
         }
     }
 
+    fun undo(entry: ListEntry) { viewModelScope.launch { repo.undoIncrement(entry) } }
     fun plusOne(e: ListEntry) { viewModelScope.launch { repo.incrementProgress(e, titleMeta.all.first()[e.key]?.airedEpisodes) } }
     fun remove(e: ListEntry) { viewModelScope.launch { repo.remove(e) } }
     fun save(e: ListEntry, s: ListStatus, rating: Int?, progress: Int) { viewModelScope.launch { repo.update(e, s, rating, progress) } }
