@@ -1,0 +1,77 @@
+"""Run against a disposable local PostgreSQL cluster. Production secrets are never read."""
+from contextlib import closing
+import os
+from pathlib import Path
+import tempfile
+import unittest
+
+import psycopg2
+
+from deploy import BASELINE, PROJECT, ROOT, Stop, connection_options, deploy, migrations
+
+
+class Deployment(unittest.TestCase):
+    def test_target(self):
+        uri = f"postgresql://postgres.{PROJECT}:pass%40word@aws-0-region.pooler.supabase.com:5432/postgres"
+        self.assertEqual(connection_options(uri)["password"], "pass@word")
+        self.assertEqual(connection_options(uri + "?sslmode=disable")["sslmode"], "verify-full")
+        for bad in ("", uri.replace(PROJECT, "other"), uri.replace("5432", "6543"), uri.replace(".com", ".com.invalid")):
+            with self.assertRaises(Stop):
+                connection_options(bad)
+
+    def test_migrate(self):
+        host = os.environ.get("TEST_PG_SOCKET", "127.0.0.1")
+        self.assertTrue(host == "127.0.0.1" or host.startswith("/"))
+        with closing(psycopg2.connect(host=host, port=os.environ.get("TEST_PG_PORT", "5432"),
+                                      user="postgres", dbname="postgres", password="local-test-only")) as db:
+            self.exercise(db)
+
+    def exercise(self, db):
+        files = migrations()
+        with self.assertRaises(Stop):
+            deploy(db, "apply", files)
+        with db, db.cursor() as cur:
+            cur.execute("""
+                create role anon;
+                create role authenticated;
+                create schema auth;
+                create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb);
+                create function auth.uid() returns uuid language sql stable as $$
+                    select (current_setting('request.jwt.claims',true)::jsonb->>'sub')::uuid
+                $$;
+                grant usage on schema auth to authenticated;
+                alter default privileges in schema public grant all on tables to authenticated;
+                create publication supabase_realtime
+            """)
+            for version, path in files.items():
+                if version <= BASELINE:
+                    cur.execute(path.read_text())
+        deploy(db, "plan", files)
+        with self.assertRaises(Stop):
+            deploy(db, "verify", files)
+        with tempfile.TemporaryDirectory() as tmp:
+            broken = Path(tmp) / "20991231000000_broken.sql"
+            broken.write_text("select 1/0")
+            with self.assertRaises(psycopg2.errors.DivisionByZero):
+                deploy(db, "apply", {**files, "20991231000000": broken})
+            with db, db.cursor() as cur:
+                cur.execute("select to_regclass('public.night_votes'), to_regclass('trackr_deploy.applied')")
+                self.assertEqual(cur.fetchone(), (None, None))
+            deploy(db, "apply", files)
+            deploy(db, "apply", files)
+            deploy(db, "verify", files)
+            with self.assertRaises(Stop):
+                deploy(db, "apply", {**files, "20261213000001": broken})
+        # The older test files signal success with an intentional exception to roll back fixtures.
+        for path in sorted((ROOT / "tests").glob("*.sql")):
+            with self.subTest(script=path.name):
+                try:
+                    with db, db.cursor() as cur:
+                        cur.execute(path.read_text())
+                except psycopg2.errors.RaiseException as exc:
+                    self.assertRegex(exc.diag.message_primary, r"^[A-Z_]+_TESTS_PASSED$")
+                print("Passed", path.name)
+
+
+if __name__ == "__main__":
+    unittest.main()
