@@ -7,10 +7,25 @@ import unittest
 
 import psycopg2
 
-from deploy import BASELINE, PROJECT, ROOT, Stop, connection_options, deploy, migrations
+from deploy import BASELINE, PROJECT, ROOT, Stop, connection_options, database_error, deploy, migrations
 
 
 class Deployment(unittest.TestCase):
+    def test_safe_diagnostics(self):
+        for message, expected in (
+            ("FATAL: password authentication failed for user", "authentication"),
+            ("SSL error: certificate verify failed", "certificate"),
+            ("server certificate does not match host name", "certificate"),
+            ("FATAL: Tenant or user not found", "pooler"),
+            ("could not translate host name", "DNS"),
+            ("connection timed out", "timeout"),
+            ("unexpected error", "connection"),
+        ):
+            with self.subTest(message=message):
+                diagnostic = database_error(psycopg2.OperationalError(message + " private-value"))
+                self.assertIn(expected, diagnostic)
+                self.assertNotIn("private-value", diagnostic)
+
     def test_target(self):
         uri = f"postgresql://postgres.{PROJECT}:pass%40word@aws-0-region.pooler.supabase.com:5432/postgres"
         self.assertEqual(connection_options(uri)["password"], "pass@word")

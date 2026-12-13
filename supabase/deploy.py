@@ -19,6 +19,27 @@ class Stop(Exception):
     """Safe, credential-free diagnostic for the workflow log."""
 
 
+def database_error(error):
+    # libpq connection errors often lack SQLSTATE. Never log the raw diagnostic.
+    if error.pgcode:
+        return f"Database check failed (SQLSTATE {error.pgcode})."
+    message = str(error).lower()
+    for markers, reason in (
+        (("certificate", "unknown ca"), "TLS certificate verification failed"),
+        (("tenant or user not found",), "pooler did not recognize the project or user"),
+        (("authentication failed", "invalid password", "wrong password", "sasl authentication"),
+         "database authentication failed; check the database password and URL encoding"),
+        (("could not translate host", "name resolution"), "DNS lookup failed"),
+        (("too many connections", "max client", "pool timeout"), "pooler connection limit"),
+        (("timeout", "timed out"), "connection timeout"),
+        (("connection refused",), "connection refused"),
+        (("ssl", "tls"), "TLS negotiation failed"),
+    ):
+        if any(marker in message for marker in markers):
+            return f"Database check failed: {reason}."
+    return "Database check failed: unclassified connection error."
+
+
 def connection_options(uri):
     # Only allow Trackr's Supabase session pooler. Ignore DSN options that could override TLS.
     try:
@@ -150,5 +171,4 @@ if __name__ == "__main__":
     except Stop as error:
         raise SystemExit(str(error)) from None
     except psycopg2.Error as error:
-        # Never echo driver exceptions, which may contain connection information.
-        raise SystemExit(f"Database check failed ({error.pgcode or 'connection or TLS'}). Check the target and credentials.") from None
+        raise SystemExit(database_error(error)) from None
