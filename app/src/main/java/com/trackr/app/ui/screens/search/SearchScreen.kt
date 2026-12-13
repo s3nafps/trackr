@@ -36,6 +36,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.Spacer
+import com.trackr.app.ui.theme.LocalAppStyle
+import com.trackr.app.ui.theme.AppStyle
+import com.trackr.app.ui.components.PosterImage
+import com.trackr.app.ui.components.TonalIconButtonSmall
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -129,6 +141,14 @@ fun SearchContent(
     collapsed: Boolean = false,
 ) {
     val focus = LocalFocusManager.current
+    val signal = LocalAppStyle.current == AppStyle.SIGNAL
+    var grid by rememberSaveable { mutableStateOf(true) }
+    val layoutToggle: @Composable () -> Unit = {
+        IconButton(onClick = { grid = !grid }) {
+            Icon(if (grid) Icons.Outlined.ViewAgenda else Icons.Outlined.GridView,
+                if (grid) "List view" else "Grid view")
+        }
+    }
     // The title whose status sheet is open.
     var tracking by remember { mutableStateOf<MediaItem?>(null) }
     val collapse = rememberHeaderCollapse(64.dp, collapsed)
@@ -136,10 +156,10 @@ fun SearchContent(
         Column(Modifier.fillMaxSize().statusBarsPadding().nestedScroll(collapse.connection).imePadding()) {
             Box(Modifier.fillMaxWidth().height(lerp(64.dp, 48.dp, collapse.fraction)).clipToBounds()) {
                 PageHeader(
-                    "Search",
+                    "Discover",
                     Modifier.graphicsLayer { alpha = 1f - collapse.fraction },
                     avatarUrl = avatarUrl,
-                    onAvatarClick = onOpenProfile,
+                    onAvatarClick = onOpenProfile, actions = { layoutToggle() },
                 )
             }
             TextField(
@@ -203,7 +223,7 @@ fun SearchContent(
                         TrackrChip("Trending", selected = !state.discover, onClick = { vm.setDiscover(false) })
                     } else Text("Popular in ${state.genre.label}", style = MaterialTheme.typography.headlineSmall)
                 }
-                resultItems(state.suggestions, state, onOpenDetail, { tracking = it }, vm, vm.loadMoreSuggestions, emptyText = "No titles found.")
+                resultItems(state.suggestions, state, grid, signal, onOpenDetail, { tracking = it }, vm, vm.loadMoreSuggestions, emptyText = "No titles found.")
             } else {
                 item("results-title") {
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -211,14 +231,14 @@ fun SearchContent(
                             Text("Top Matches", style = MaterialTheme.typography.headlineSmall)
                             if (state.results.items.isNotEmpty()) CountBadge(state.results.items.size)
                         }
-                        Text("Sorted by relevance", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                        Text("Sorted by relevance", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                resultItems(state.results, state, onOpenDetail, { tracking = it }, vm, vm.loadMoreResults, emptyText = "No results for \"${state.query.trim()}\".")
+                resultItems(state.results, state, grid, signal, onOpenDetail, { tracking = it }, vm, vm.loadMoreResults, emptyText = "No results for \"${state.query.trim()}\".")
             }
         }
         }
-        CollapsedTitleBar(collapse.fraction, "Search", avatarUrl, onOpenProfile)
+        CollapsedTitleBar(collapse.fraction, "Discover", avatarUrl, onOpenProfile) { layoutToggle() }
     }
     tracking?.let { item ->
         BrowseTrackSheet(item, state.entries[item.key], vm.trackingDetail, onDismiss = { tracking = null }) { title, status, rating, progress ->
@@ -232,6 +252,8 @@ fun SearchContent(
 private fun androidx.compose.foundation.lazy.LazyListScope.resultItems(
     page: PageState,
     state: SearchUiState,
+    grid: Boolean,
+    signal: Boolean,
     onOpen: (MediaItem) -> Unit,
     onTrack: (MediaItem) -> Unit,
     vm: SearchActions,
@@ -245,7 +267,27 @@ private fun androidx.compose.foundation.lazy.LazyListScope.resultItems(
         }
         page.items.isEmpty() && (page.loading || page.pages == 0) -> items(4, key = { "sk$it" }) { ListRowSkeleton(Modifier.padding(vertical = 4.dp)) }
         else -> {
-            items(page.items, key = { it.key }) { item ->
+            if (grid) {
+                val columns = if (signal) 2 else 3
+                val offset = if (signal) 1 else 0
+                if (signal && page.items.isNotEmpty()) item("lead") {
+                    val lead = page.items.first()
+                    DiscoveryTile(lead, lead.key in state.entries, 1, onOpen, onTrack, Modifier.fillMaxWidth(), wide = true)
+                }
+                val rows = (page.items.size - offset + columns - 1) / columns
+                items(rows, key = { page.items[offset + it * columns].key }) { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        repeat(columns) { column ->
+                            val index = offset + row * columns + column
+                            val title = page.items.getOrNull(index)
+                            if (title == null) Spacer(Modifier.weight(1f))
+                            else DiscoveryTile(
+                                title, title.key in state.entries, index + 1, onOpen, onTrack, Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            } else items(page.items, key = { it.key }) { item ->
                 val entry = state.entries[item.key]
                 MediaResultCard(
                     item, entry, onClick = { onOpen(item) },
@@ -257,5 +299,50 @@ private fun androidx.compose.foundation.lazy.LazyListScope.resultItems(
                 PagingFooter(page, onLoadMore, vm.retry, Modifier.fillMaxWidth().padding(8.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun DiscoveryTile(
+    item: MediaItem,
+    inLibrary: Boolean,
+    rank: Int,
+    onOpen: (MediaItem) -> Unit,
+    onTrack: (MediaItem) -> Unit,
+    modifier: Modifier,
+    wide: Boolean = false,
+) {
+    val signal = LocalAppStyle.current == AppStyle.SIGNAL
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.clickable { onOpen(item) }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box {
+            PosterImage(
+                if (wide) item.backdropUrl ?: item.posterUrl else item.posterUrl, Modifier.fillMaxWidth(),
+                aspect = when { wide -> 2.25f; signal -> 1.15f; else -> 2f / 3f },
+            )
+            if (signal) {
+                Text(
+                    rank.toString().padStart(2, '0'),
+                    Modifier.background(colors.primary).padding(horizontal = 7.dp, vertical = 3.dp),
+                    color = colors.onPrimary, style = MaterialTheme.typography.titleLarge,
+                )
+            }
+            TonalIconButtonSmall(
+                { onTrack(item) }, Modifier.align(Alignment.TopEnd).padding(4.dp), size = 42.dp,
+            ) {
+                Icon(
+                    if (inLibrary) Icons.Filled.Bookmark else Icons.Outlined.BookmarkAdd,
+                    if (inLibrary) "Edit ${item.title}" else "Track ${item.title}", tint = colors.primary,
+                )
+            }
+        }
+        Text(
+            if (signal) item.title.uppercase() else item.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            style = if (signal) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
+        )
+        Text(
+            listOfNotNull(item.type.label, item.year?.toString()).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+        )
     }
 }

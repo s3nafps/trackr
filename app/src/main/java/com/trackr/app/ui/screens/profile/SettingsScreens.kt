@@ -51,6 +51,8 @@ import com.trackr.app.ui.components.openExactAlarmSettings
 import com.trackr.app.ui.components.BrandLogo
 import com.trackr.app.ui.components.LocalProfile
 import com.trackr.app.ui.components.TrackrTopBar
+import com.trackr.app.ui.theme.AppStyle
+import com.trackr.app.ui.components.StylePicker
 import com.trackr.app.ui.theme.ThemeMode
 
 const val TMDB_ATTRIBUTION = "This product uses the TMDB API but is not endorsed or certified by TMDB."
@@ -65,6 +67,7 @@ data class AccountDeletion(
 
 @Composable
 fun SettingsScreen(
+    onStyle: (AppStyle) -> Unit,
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
     onSignOut: () -> Unit,
@@ -78,6 +81,8 @@ fun SettingsScreen(
     Column(Modifier.fillMaxSize()) {
         TrackrTopBar("Settings", LocalProfile.current?.avatarUrl, {}, onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Text("App style", style = MaterialTheme.typography.headlineSmall)
+            StylePicker(onSelect = onStyle)
             Text("Appearance", style = MaterialTheme.typography.headlineSmall)
             Column(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)) {
                 listOf(ThemeMode.DARK to "Dark", ThemeMode.LIGHT to "Light", ThemeMode.SYSTEM to "Follow system").forEach { (mode, label) ->

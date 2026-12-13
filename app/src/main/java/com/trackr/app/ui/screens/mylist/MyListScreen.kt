@@ -1,5 +1,8 @@
 package com.trackr.app.ui.screens.mylist
 
+import com.trackr.app.ui.components.SignalTicket
+import com.trackr.app.ui.theme.AppStyle
+import com.trackr.app.ui.theme.LocalAppStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -233,7 +236,7 @@ fun MyListContent(
                 }
             }
         }
-        CollapsedTitleBar(collapse, "My List", avatarUrl, onOpenProfile) {
+        CollapsedTitleBar(collapse, "Library", avatarUrl, onOpenProfile) {
             IconButton(onClick = onOpenCalendar) {
                 Icon(Icons.Outlined.CalendarMonth, "Upcoming episodes", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -287,6 +290,25 @@ fun ListEntryCard(
     aired: Int? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
+    val signal = LocalAppStyle.current == AppStyle.SIGNAL
+    val actions: @Composable () -> Unit = {
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Icon(
+                    Icons.Filled.MoreVert, "More options for ${e.title}",
+                    tint = if (signal) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; onEdit() })
+                DropdownMenuItem(text = { Text("Remove", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onRemove() })
+            }
+        }
+    }
+    if (signal) {
+        SignalTicket(e, seasons, aired, onClick, onPlusOne, modifier.fillMaxWidth(), airsIn, actions)
+        return
+    }
     Row(
         modifier.fillMaxWidth()
             .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
@@ -309,13 +331,7 @@ fun ListEntryCard(
                     }
                 }
                 e.rating?.let { RatingBadge(it.toDouble(), Modifier.padding(start = 8.dp), outOfTen = false, scrim = false) }
-                Box {
-                    Icon(Icons.Filled.MoreVert, "More", Modifier.size(28.dp).clip(CircleShape).clickable { menu = true }.padding(4.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; onEdit() })
-                        DropdownMenuItem(text = { Text("Remove", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onRemove() })
-                    }
-                }
+                actions()
             }
             if (e.status == ListStatus.WATCHING && e.mediaType != MediaType.MOVIE) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

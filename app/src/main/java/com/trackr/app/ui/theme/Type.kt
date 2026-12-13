@@ -44,3 +44,19 @@ val TrackrTypography = Typography(
     labelMedium = style(12, 16, FontWeight.Medium, 0.01),
     labelSmall = style(11, 14, FontWeight.Medium, 0.04),
 )
+
+private val Barlow = FontFamily(Font(R.font.barlow_condensed_extrabold, FontWeight.ExtraBold))
+
+private fun signalTitle(size: Int) = TextStyle(
+    fontFamily = Barlow, fontWeight = FontWeight.ExtraBold, fontSize = size.sp,
+    lineHeight = (size + 3).sp,
+)
+
+internal val SignalTypography = TrackrTypography.copy(
+    displayLarge = signalTitle(46),
+    displayMedium = signalTitle(34),
+    headlineLarge = signalTitle(30),
+    headlineMedium = signalTitle(26),
+    headlineSmall = signalTitle(22),
+    titleLarge = signalTitle(21),
+)

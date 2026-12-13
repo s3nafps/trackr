@@ -33,6 +33,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.trackr.app.ui.theme.AppStyle
+import com.trackr.app.ui.theme.LocalAppStyle
 import com.trackr.app.ui.theme.TrackrSpace
 
 /** Title on the left, actions and avatar on the right, closed by a hairline. */
@@ -94,9 +96,10 @@ fun SectionHeader(
         modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TrackrSpace.sm)) {
-            if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-            Text(title, style = MaterialTheme.typography.titleMedium)
+        val signal = LocalAppStyle.current == AppStyle.SIGNAL
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TrackrSpace.sm)) {
+            if (!signal && icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            Text(if (signal) title.uppercase() else title, style = MaterialTheme.typography.titleLarge)
         }
         if (actionLabel != null) {
             Text(

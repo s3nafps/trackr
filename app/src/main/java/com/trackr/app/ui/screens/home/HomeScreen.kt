@@ -38,12 +38,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.trackr.app.domain.model.ListEntry
 import com.trackr.app.domain.model.ListStatus
 import com.trackr.app.domain.model.MediaDetail
 import com.trackr.app.domain.model.MediaItem
@@ -61,7 +61,8 @@ import com.trackr.app.ui.components.rememberNotificationPermission
 import com.trackr.app.ui.components.SectionHeader
 import com.trackr.app.ui.components.BrowseTrackSheet
 import com.trackr.app.ui.components.CollapsedTitleBar
-import com.trackr.app.ui.components.PageHeader
+import com.trackr.app.ui.theme.LocalAppStyle
+import com.trackr.app.ui.theme.AppStyle
 import com.trackr.app.ui.components.barCollapse
 import com.trackr.app.ui.components.metaLine
 
@@ -78,6 +79,7 @@ fun HomeScreen(
     onSeeAllWatching: () -> Unit,
     onExplore: (MediaType?) -> Unit,
     onOpenProfile: () -> Unit,
+    onCalendar: () -> Unit,
     vm: HomeViewModel = hiltViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -93,7 +95,7 @@ fun HomeScreen(
         onPlusOne = vm::plusOne,
         onOpenDetail = onOpenDetail, onOpenEntry = onOpenEntry, onSeeAllWatching = onSeeAllWatching,
         onExplore = onExplore, onOpenProfile = onOpenProfile,
-        trackingDetail = vm::trackingDetail,
+        trackingDetail = vm::trackingDetail, onCalendar = onCalendar,
     )
 }
 
@@ -106,12 +108,13 @@ fun HomeContent(
     onRetry: (HomeSection) -> Unit,
     onLoadMore: (HomeSection) -> Unit,
     onTrack: (MediaItem, ListStatus, rating: Int?, progress: Int) -> Unit,
-    onPlusOne: (com.trackr.app.domain.model.ListEntry) -> Unit,
+    onPlusOne: (ListEntry) -> Unit,
     onOpenDetail: (MediaItem) -> Unit,
     onOpenEntry: (source: String, type: String, id: String) -> Unit,
     onSeeAllWatching: () -> Unit,
     onExplore: (MediaType?) -> Unit,
     onOpenProfile: () -> Unit,
+    onCalendar: () -> Unit = {},
     /** When true, the list starts scrolled so previews can show the compact title. */
     collapsed: Boolean = false,
     /** Season sizes of a TV show, to pick progress by season in the status sheet. */
@@ -122,21 +125,44 @@ fun HomeContent(
     val onAdd: (MediaItem) -> Unit = { tracking = it }
     val listState = rememberLazyListState(if (collapsed) 4 else 0)
     val collapse = listState.barCollapse()
+    val signal = LocalAppStyle.current == AppStyle.SIGNAL
+    val featured = if (signal) state.section(HomeSection.ANIME).items.firstOrNull() else state.forYou.items.firstOrNull()
+    val spotlight = featured ?: state.section(HomeSection.MOVIES).items.firstOrNull()
+        ?: state.section(HomeSection.TV).items.firstOrNull() ?: state.section(HomeSection.ANIME).items.firstOrNull()
 
     Box(Modifier.fillMaxSize()) {
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize().statusBarsPadding()) {
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
                 item("header") {
-                    PageHeader(
-                        "Trackr",
-                        Modifier.graphicsLayer { alpha = 1f - collapse },
-
-                        avatarUrl = avatarUrl,
-                        onAvatarClick = onOpenProfile,
+                    Spotlight(
+                        spotlight, spotlight?.key in state.listKeys, avatarUrl, onOpenProfile,
+                        onCalendar, onOpenDetail, onAdd,
                     )
                 }
 
                 if (state.offline) item("offline") { OfflineNote(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
+
+                if (state.continueWatching.isNotEmpty()) {
+                    item("continue") {
+                        Column(Modifier.padding(top = SectionGap), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SectionHeader(if (signal) "On deck" else "Continue watching", icon = Icons.Outlined.PlayCircle, actionLabel = "See all (${state.continueWatching.size})", onAction = onSeeAllWatching)
+                            val queueCard: @Composable (ListEntry) -> Unit = { e ->
+                                ContinueWatchingCard(
+                                    e, onClick = { onOpenEntry(e.source.key, e.mediaType.key, e.externalId) },
+                                    onPlusOne = { onPlusOne(e) }, seasons = state.seasons[e.key].orEmpty(),
+                                    aired = state.aired[e.key],
+                                )
+                            }
+                            if (signal) {
+                                state.continueWatching.take(3).forEach { queueCard(it) }
+                            } else {
+                                LazyRow(contentPadding = CarouselPadding, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    items(state.continueWatching, key = { it.key }) { queueCard(it) }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 item("library-releases") {
                     LibraryReleases(state.releases, onOpenDetail, onRefresh)
@@ -147,22 +173,6 @@ fun HomeContent(
                 item("tv") {
                     PosterSection("New TV shows", Icons.Outlined.Tv, "Browse TV", { onExplore(MediaType.TV) }, state.section(HomeSection.TV), state.listKeys, { onRetry(HomeSection.TV) }, { onLoadMore(HomeSection.TV) }, onOpenDetail, onAdd)
                 }
-                if (state.continueWatching.isNotEmpty()) {
-                    item("continue") {
-                        Column(Modifier.padding(top = SectionGap), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SectionHeader("Continue Watching", icon = Icons.Outlined.PlayCircle, actionLabel = "See all (${state.continueWatching.size})", onAction = onSeeAllWatching)
-                            LazyRow(contentPadding = CarouselPadding, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                items(state.continueWatching, key = { it.key }) { e ->
-                                    ContinueWatchingCard(
-                                        e, onClick = { onOpenEntry(e.source.key, e.mediaType.key, e.externalId) }, onPlusOne = { onPlusOne(e) },
-                                        seasons = state.seasons[e.key].orEmpty(), aired = state.aired[e.key],
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
                 val forYou = state.forYou
                 if (forYou.items.isNotEmpty() || forYou.loading) {
                     item("for-you") {

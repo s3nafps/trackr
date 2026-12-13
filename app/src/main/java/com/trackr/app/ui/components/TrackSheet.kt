@@ -51,6 +51,13 @@ import com.trackr.app.domain.model.ListStatus
 import com.trackr.app.domain.model.MediaType
 import com.trackr.app.domain.model.MediaItem
 import com.trackr.app.domain.util.SeasonProgress
+import com.trackr.app.ui.theme.AppStyle
+import com.trackr.app.ui.theme.LocalAppStyle
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.trackr.app.domain.util.AiredProgress
 import com.trackr.app.ui.theme.SheetShape
 import com.trackr.app.ui.theme.color
 
@@ -192,6 +199,13 @@ fun TrackSheet(
                 }
             }
 
+            if (showProgress && LocalAppStyle.current == AppStyle.SIGNAL) {
+                val total = if (SeasonProgress.bySeason(seasons)) seasons.sum() else totalEpisodes
+                AiredProgress.ceiling(total, aired)?.takeIf { it > 0 }?.let { limit ->
+                    EpisodeBoard(progress, limit, seasons) { progress = it }
+                }
+            }
+
             Button(
                 onClick = {
                     onSave(status, rating.takeIf { it > 0 }, progress)
@@ -297,4 +311,57 @@ fun BrowseTrackSheet(
     val title = detail?.item ?: item
     TrackSheet(title, entry, onDismiss, { status, rating, progress -> onSave(title, status, rating, progress) },
         seasons = SeasonProgress.regular(detail?.seasons.orEmpty()), aired = detail?.airedEpisodes)
+}
+
+
+/** A title uses one continuous count, even when episode labels reset each season. */
+@Composable
+internal fun EpisodeBoard(progress: Int, limit: Int, seasons: List<Int>, onChange: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val scroll = rememberLazyListState()
+    val pageSize = 10
+    LaunchedEffect(progress, limit) {
+        scroll.scrollToItem(progress.coerceIn(0, limit - 1) / pageSize)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("WATCHED THROUGH", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Choose the last episode you watched. Tap it again to step back.",
+            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+        )
+        LazyRow(state = scroll, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items((limit - 1) / pageSize + 1) { page ->
+                Column(Modifier.fillParentMaxWidth(0.94f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    repeat(2) { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            repeat(5) { col ->
+                                val n = page * pageSize + row * 5 + col + 1
+                                if (n > limit) {
+                                    Spacer(Modifier.weight(1f))
+                                } else {
+                                    val watched = n <= progress
+                                    val position = if (SeasonProgress.bySeason(seasons)) SeasonProgress.position(n, seasons) else null
+                                    val label = position?.let { "S${it.first} E${it.second}" } ?: n.toString()
+                                    Box(
+                                        Modifier.weight(1f).height(48.dp)
+                                            .background(if (watched) colors.primary else colors.surfaceContainerHigh)
+                                            .border(1.dp, if (n == progress + 1) colors.primary else Color.Transparent)
+                                            .clickable { onChange(if (n == progress) n - 1 else n) }
+                                            .semantics {
+                                                contentDescription = "Episode $label"
+                                                stateDescription = if (watched) "Watched" else "Unwatched"
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(label, style = MaterialTheme.typography.labelSmall,
+                                            color = if (watched) colors.onPrimary else colors.onSurface)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

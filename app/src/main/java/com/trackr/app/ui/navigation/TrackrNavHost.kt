@@ -3,7 +3,10 @@ package com.trackr.app.ui.navigation
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import com.trackr.app.ui.theme.AppStyle
+import com.trackr.app.ui.theme.LocalAppStyle
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -59,6 +62,7 @@ private fun NavHostController.goTop(route: String, restore: Boolean = true) = na
 
 @Composable
 fun TrackrNavHost(
+    onStyle: (AppStyle) -> Unit,
     onSignOut: () -> Unit = {},
     deletion: AccountDeletion = AccountDeletion(),
     openTarget: DetailTarget? = null,
@@ -75,6 +79,7 @@ fun TrackrNavHost(
     }
     val entry by nav.currentBackStackEntryAsState()
     val dest = entry?.destination
+    val signal = LocalAppStyle.current == AppStyle.SIGNAL
     val showBar = TopLevel.entries.any { t -> dest?.hierarchy?.any { it.route == t.pattern } == true }
 
     fun openDetail(item: MediaItem) = nav.navigate(Routes.detail(item.source.key, item.type.key, item.externalId))
@@ -83,19 +88,20 @@ fun TrackrNavHost(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (showBar) Column {
-                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+                HorizontalDivider(color = if (signal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
                 NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
                     TopLevel.entries.forEach { item ->
                         val selected = dest?.hierarchy?.any { it.route == item.pattern } == true
                         NavigationBarItem(
                             selected = selected,
+                            modifier = if (selected && signal) Modifier.background(MaterialTheme.colorScheme.primary) else Modifier,
                             onClick = { nav.goTop(item.route) },
                             icon = { Icon(item.icon, item.label) },
                             label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
                             colors = NavigationBarItemDefaults.colors(
                                 indicatorColor = Color.Transparent,
-                                selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                selectedIconColor = if (signal) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                selectedTextColor = if (signal) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
@@ -119,6 +125,7 @@ fun TrackrNavHost(
                 HomeScreen(
                     onOpenDetail = ::openDetail,
                     onOpenEntry = { s, t, id -> nav.navigate(Routes.detail(s, t, id)) },
+                    onCalendar = { nav.navigate(Routes.CALENDAR) },
                     onSeeAllWatching = { nav.goTop(Routes.myList("watching"), restore = false) },
                     onExplore = { type ->
                         nav.goTop(Routes.search(when (type) { MediaType.MOVIE -> SearchFilter.MOVIES; MediaType.TV -> SearchFilter.TV; MediaType.ANIME -> SearchFilter.ANIME; null -> SearchFilter.ALL }.name), restore = false)
@@ -185,6 +192,7 @@ fun TrackrNavHost(
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(
+                    onStyle = onStyle,
                     onBack = { nav.popBackStack() }, onOpenAbout = { nav.navigate(Routes.ABOUT) }, onSignOut = onSignOut, deletion = deletion,
                     onOpenImportExport = { nav.navigate(Routes.IMPORT_EXPORT) },
                 )

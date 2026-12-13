@@ -16,3 +16,11 @@ val TrackrShapes = Shapes(
 /** Kept as a name so existing call sites stay put. It is a 6dp corner, not a stadium. */
 val PillShape = RoundedCornerShape(6.dp)
 val SheetShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+
+internal val SignalShapes = Shapes(
+    extraSmall = RoundedCornerShape(2.dp),
+    small = RoundedCornerShape(2.dp),
+    medium = RoundedCornerShape(2.dp),
+    large = RoundedCornerShape(2.dp),
+    extraLarge = RoundedCornerShape(6.dp),
+)

@@ -86,9 +86,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             val theme: ThemeViewModel = hiltViewModel()
             val mode by theme.mode.collectAsStateWithLifecycle()
-            TrackrTheme(mode) {
+            val style by theme.style.collectAsStateWithLifecycle()
+            TrackrTheme(mode, style) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { AppRoot(
-                        openTarget = openTarget, onTargetOpened = { openTarget = null },
+                        onStyle = theme::setStyle, openTarget = openTarget, onTargetOpened = { openTarget = null },
                         openFriends = openFriends, onFriendsOpened = { openFriends = false },
                     ) }
             }

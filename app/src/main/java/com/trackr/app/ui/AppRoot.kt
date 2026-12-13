@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.trackr.app.ui.theme.AppStyle
 import com.trackr.app.ui.navigation.DetailTarget
 import com.trackr.app.ui.navigation.TrackrNavHost
 import com.trackr.app.ui.screens.auth.AppState
@@ -30,6 +31,7 @@ fun AppRoot(
     onTargetOpened: () -> Unit = {},
     openFriends: Boolean = false,
     onFriendsOpened: () -> Unit = {},
+    onStyle: (AppStyle) -> Unit,
     vm: AuthViewModel = hiltViewModel(),
     updates: UpdateViewModel = hiltViewModel(),
     onboarding: NotificationOnboardingViewModel = hiltViewModel(),
@@ -50,10 +52,11 @@ fun AppRoot(
     }
     when (val app = state.app) {
         AppState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-        AppState.SignedOut -> LoginScreen(state, onGoogle = vm::signInWithGoogle)
+        AppState.SignedOut -> LoginScreen(state, onGoogle = vm::signInWithGoogle, onStyle = onStyle)
         is AppState.NeedsUsername -> UsernameScreen(state, app.profile.username, vm::submitUsername)
         is AppState.Ready -> CompositionLocalProvider(LocalProfile provides (me ?: app.profile)) {
             TrackrNavHost(
+                onStyle = onStyle,
                 onSignOut = { vm.signOut() },
                 deletion = AccountDeletion(state.deletingAccount, state.deleteError, vm::deleteAccount, vm::dismissDeleteError),
                 openTarget = openTarget,

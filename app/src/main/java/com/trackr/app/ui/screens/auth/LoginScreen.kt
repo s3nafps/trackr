@@ -28,9 +28,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.trackr.app.ui.components.BrandLogo
+import com.trackr.app.ui.components.StylePicker
+import com.trackr.app.ui.theme.AppStyle
 
 @Composable
-fun LoginScreen(state: AuthUiState, onGoogle: (android.content.Context) -> Unit) {
+fun LoginScreen(
+    state: AuthUiState,
+    onGoogle: (android.content.Context) -> Unit,
+    onStyle: (AppStyle) -> Unit,
+) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxSize().background(cs.background).statusBarsPadding().navigationBarsPadding()) {
@@ -52,6 +58,11 @@ fun LoginScreen(state: AuthUiState, onGoogle: (android.content.Context) -> Unit)
             )
             Spacer(Modifier.height(20.dp))
             Text("Movies  ·  TV  ·  Anime", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            Spacer(Modifier.height(32.dp))
+            Text("Choose your style", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(12.dp))
+            StylePicker(onSelect = onStyle)
+            Spacer(Modifier.height(24.dp))
             Spacer(Modifier.weight(1.4f))
             state.error?.let {
                 Text(it, color = cs.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)

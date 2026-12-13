@@ -2,8 +2,6 @@ package com.trackr.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +18,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +33,8 @@ import com.trackr.app.domain.model.ListStatus
 import com.trackr.app.domain.model.MediaItem
 import com.trackr.app.domain.model.MediaType
 import com.trackr.app.domain.util.SeasonProgress
+import com.trackr.app.ui.theme.AppStyle
+import com.trackr.app.ui.theme.LocalAppStyle
 import com.trackr.app.ui.theme.PillShape
 import java.text.DateFormat
 import java.util.Date
@@ -75,7 +76,7 @@ fun MediaResultCard(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MediaTypePill(item.type)
-                    Text(item.metaLine(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, maxLines = 1)
+                    Text(item.metaLine(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -130,34 +131,32 @@ fun ContinueWatchingCard(
     onClick: () -> Unit,
     onPlusOne: () -> Unit,
     modifier: Modifier = Modifier,
-    width: Dp = 300.dp,
+    width: Dp = 164.dp,
     aired: Int? = null,
     seasons: List<Int> = emptyList(),
 ) {
-    Column(
-        modifier.width(width)
-            .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
-            .clip(MaterialTheme.shapes.small)
-            .trackrPressClick(onClick),
-    ) {
-        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PosterImage(entry.posterUrl, Modifier.width(64.dp), shape = MaterialTheme.shapes.small, contentDescription = entry.title)
-            Column(Modifier.weight(1f).heightIn(min = 96.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    MediaTypePill(entry.mediaType)
-                    Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-                    Text(
-                        SeasonProgress.watchedLabel(entry.progress, entry.totalEpisodes, seasons, aired),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    if (entry.isCaughtUp(aired)) Text("Caught up", style = MaterialTheme.typography.labelMedium)
-                    else PlusOneButton(onPlusOne, Modifier.semantics { contentDescription = "Log one episode of ${entry.title}" })
+    if (LocalAppStyle.current == AppStyle.SIGNAL) {
+        SignalTicket(entry, seasons, aired, onClick, onPlusOne, modifier.padding(horizontal = 16.dp).fillMaxWidth())
+        return
+    }
+    Column(modifier.width(width).clip(MaterialTheme.shapes.small).trackrPressClick(onClick)) {
+        PosterImage(entry.backdropUrl ?: entry.posterUrl, Modifier.fillMaxWidth(), aspect = 1.6f)
+        TrackrProgressBar(entry.fraction, color = MaterialTheme.colorScheme.primary)
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (entry.isCaughtUp(aired)) "Caught up"
+                    else SeasonProgress.watchedLabel(entry.progress, entry.totalEpisodes, seasons, aired),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (entry.mediaType != MediaType.MOVIE && !entry.isCaughtUp(aired)) {
+                IconButton(onClick = onPlusOne) {
+                    Icon(Icons.Filled.Add, "Log one episode of ${entry.title}", tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }
-        TrackrProgressBar(entry.fraction, Modifier.padding(horizontal = 0.dp), color = MaterialTheme.colorScheme.primary)
     }
 }
 

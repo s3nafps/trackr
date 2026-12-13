@@ -35,11 +35,11 @@ fun TrackrChip(
     modifier: Modifier = Modifier,
     count: Int? = null,
 ) {
-    val bg = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent
-    val fg = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
-    val line = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+    val bg = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val line = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
     Row(
-        modifier.height(30.dp).clip(PillShape).background(bg).border(1.dp, line, PillShape)
+        modifier.height(34.dp).clip(MaterialTheme.shapes.small).background(bg).border(1.dp, line, MaterialTheme.shapes.small)
             .clickable(onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

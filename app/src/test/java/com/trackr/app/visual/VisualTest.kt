@@ -97,6 +97,11 @@ import com.trackr.app.ui.screens.search.SearchActions
 import com.trackr.app.ui.screens.search.SearchContent
 import com.trackr.app.ui.screens.search.SearchUiState
 import com.trackr.app.ui.theme.ThemeMode
+import com.trackr.app.ui.theme.AppStyle
+import com.trackr.app.ui.components.StylePicker
+import com.trackr.app.ui.components.EpisodeBoard
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithContentDescription
 import com.trackr.app.ui.theme.TrackrTheme
 import org.junit.Rule
 import org.junit.Test
@@ -113,8 +118,9 @@ class VisualTest {
 
     private fun shot(name: String, scrollTo: Int? = null, content: @Composable () -> Unit) {
         val mode = mutableStateOf(ThemeMode.DARK)
+        val style = mutableStateOf(AppStyle.CINEMA)
         rule.setContent {
-            TrackrTheme(mode.value) {
+            TrackrTheme(mode.value, style.value) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { content() }
             }
         }
@@ -124,6 +130,14 @@ class VisualTest {
         rule.waitForIdle()
         if (scrollTo != null) scrollToIndex(scrollTo)
         rule.onRoot().captureRoboImage("build/outputs/roborazzi/${name}_light.png")
+        if (name in setOf("home", "search", "mylist", "detail", "login")) {
+            style.value = AppStyle.SIGNAL
+            rule.waitForIdle()
+            rule.onRoot().captureRoboImage("build/outputs/roborazzi/${name}_signal_light.png")
+            mode.value = ThemeMode.DARK
+            rule.waitForIdle()
+            rule.onRoot().captureRoboImage("build/outputs/roborazzi/${name}_signal_dark.png")
+        }
     }
 
     /** Scrolls the tallest list, which is the page, not a chip row. */
@@ -180,7 +194,41 @@ class VisualTest {
         rule.onNode(isDialog()).captureRoboImage("build/outputs/roborazzi/update_dialog.png")
     }
 
-    @Test fun login() = shot("login") { LoginScreen(AuthUiState(), onGoogle = {}) }
+    @Test fun login() = shot("login") { LoginScreen(AuthUiState(), onGoogle = {}, onStyle = {}) }
+
+    @Test fun styleChoice() {
+        val style = mutableStateOf(AppStyle.CINEMA)
+        rule.setContent {
+            TrackrTheme(style = style.value) {
+                Surface {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("App style", style = MaterialTheme.typography.headlineSmall)
+                        StylePicker { style.value = it }
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("Cinema").assertIsSelected()
+        rule.onNodeWithText("Signal").performClick()
+        rule.onNodeWithText("Signal").assertIsSelected()
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/style_picker.png")
+        rule.onNodeWithText("Cinema").performClick()
+        rule.onNodeWithText("Cinema").assertIsSelected()
+    }
+
+    @Test fun episodeBoardUsesAbsoluteProgress() {
+        val progress = mutableStateOf(0)
+        rule.setContent {
+            TrackrTheme(style = AppStyle.SIGNAL) {
+                EpisodeBoard(progress.value, 8, listOf(5, 5)) { progress.value = it }
+            }
+        }
+        rule.onNodeWithContentDescription("Episode S2 E2").performClick()
+        org.junit.Assert.assertEquals(7, progress.value)
+        rule.onNodeWithContentDescription("Episode S2 E4").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Episode S2 E2").performClick()
+        org.junit.Assert.assertEquals(6, progress.value)
+    }
 
     @Test fun home() = shot("home") { HomeSample() }
 

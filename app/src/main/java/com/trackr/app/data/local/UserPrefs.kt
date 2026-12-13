@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.trackr.app.ui.theme.AppStyle
 import com.trackr.app.ui.theme.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -18,6 +19,7 @@ private val Context.dataStore by preferencesDataStore("trackr_prefs")
 @Singleton
 class UserPrefs @Inject constructor(@ApplicationContext private val ctx: Context) {
     private val recentKey = stringPreferencesKey("recent_searches")
+    private val styleKey = stringPreferencesKey("app_style")
     private val themeKey = stringPreferencesKey("theme_mode")
     private val airingKey = booleanPreferencesKey("airing_enabled")
     private val updateCheckedKey = longPreferencesKey("update_last_check")
@@ -31,6 +33,12 @@ class UserPrefs @Inject constructor(@ApplicationContext private val ctx: Context
     val recentSearches: Flow<List<String>> = ctx.dataStore.data.map { p ->
         p[recentKey]?.split(sep)?.filter { it.isNotBlank() }.orEmpty()
     }
+
+    val appStyle: Flow<AppStyle> = ctx.dataStore.data.map { prefs ->
+        AppStyle.entries.firstOrNull { it.name == prefs[styleKey] } ?: AppStyle.CINEMA
+    }
+
+    suspend fun setAppStyle(style: AppStyle) = ctx.dataStore.edit { it[styleKey] = style.name }
 
     val themeMode: Flow<ThemeMode> = ctx.dataStore.data.map { p ->
         p[themeKey]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.DARK

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -94,6 +95,8 @@ import com.trackr.app.ui.components.formatRuntime
 import com.trackr.app.ui.components.metaLine
 import com.trackr.app.ui.components.FollowLiveUpdates
 import com.trackr.app.ui.navigation.DeepLinks
+import com.trackr.app.ui.theme.AppStyle
+import com.trackr.app.ui.theme.LocalAppStyle
 import com.trackr.app.ui.theme.color
 import com.trackr.app.domain.util.SeasonProgress
 import java.util.Locale
@@ -207,74 +210,67 @@ fun DetailContent(
     val item = detail.item
     var expanded by rememberSaveable { mutableStateOf(false) }
     val entry = state.entry
+    val signal = LocalAppStyle.current == AppStyle.SIGNAL
+    val colors = MaterialTheme.colorScheme
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
       Box(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(280.dp)) {
+        Box(Modifier.fillMaxWidth().height(300.dp).background(colors.primaryContainer)) {
             AsyncImage(
                 model = item.backdropUrl ?: item.posterUrl, contentDescription = null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(0f to Color.Transparent, 0.5f to Color.Transparent, 1f to MaterialTheme.colorScheme.background),
-                ),
-            )
+            if (!signal) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    0.32f to Color.Transparent, 0.79f to colors.background.copy(alpha = 0.94f), 1f to colors.background,
+                )))
+            }
         }
 
-        Column(Modifier.padding(top = 184.dp)) {
+        Column(Modifier.padding(top = if (signal) 280.dp else 228.dp)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-                PosterImage(item.posterUrl, Modifier.width(112.dp), shape = MaterialTheme.shapes.medium, contentDescription = item.title)
-                Column(Modifier.weight(1f).padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        detail.certification?.let {
-                            Text(it, Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall).padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        val meta = listOfNotNull(
-                            item.runtimeMinutes?.let { if (item.type == MediaType.MOVIE) formatRuntime(it) else "${it}m/ep" },
-                            item.year?.toString(),
-                        ).joinToString(" • ")
-                        Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text(item.title, style = MaterialTheme.typography.headlineLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item.score?.let { ScorePill(it) }
-                        detail.voteCount?.takeIf { it > 0 }?.let {
-                            Text(compactCount(it) + " votes", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text(
-                            if (item.source == MediaSource.TMDB) "TMDB" else "ANILIST",
-                            Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall).padding(horizontal = 6.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+            val ink = if (signal) colors.onPrimary else colors.onSurface
+            Column(
+                if (signal) Modifier.fillMaxWidth().background(colors.primary).padding(14.dp)
+                else Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    if (signal) item.title.uppercase() else item.title,
+                    style = MaterialTheme.typography.displayMedium, color = ink,
+                )
+                val meta = listOfNotNull(
+                    item.type.label, item.year?.toString(), detail.certification,
+                    item.runtimeMinutes?.let { if (item.type == MediaType.MOVIE) formatRuntime(it) else "${it}m/ep" },
+                ).joinToString(if (signal) "  /  " else "  ·  ")
+                Text(meta, style = MaterialTheme.typography.bodyMedium, color = ink)
+                if (item.genres.isNotEmpty()) {
+                    Text(item.genres.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = ink)
                 }
             }
-
-            if (item.genres.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    item.genres.forEach {
-                        Text(it, Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall).padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                item.score?.let { ScorePill(it, tint = colors.primary) }
+                detail.voteCount?.takeIf { it > 0 }?.let {
+                    Text(compactCount(it) + " votes", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                 }
+                Text(item.source.name, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.weight(1f).height(44.dp)
-                        .background(MaterialTheme.colorScheme.onSurface, MaterialTheme.shapes.small)
+                    Modifier.weight(1f).heightIn(min = 48.dp)
+                        .background(colors.primary, MaterialTheme.shapes.small)
                         .clickable(onClick = showSheetClick).padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Filled.Bookmark, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.surface)
+                        Icon(Icons.Filled.Bookmark, null, Modifier.size(18.dp), tint = colors.onPrimary)
                         Text(
                             entry?.let { (if (it.isCaughtUp(detail.airedEpisodes)) "Caught up" else it.status.label) + (it.rating?.let { r -> " · $r/10" } ?: "") } ?: "Add to List",
-                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.surface,
+                            style = MaterialTheme.typography.labelLarge, color = colors.onPrimary,
                         )
                     }
-                    Icon(Icons.Filled.ExpandMore, null, tint = MaterialTheme.colorScheme.surface)
+                    Icon(Icons.Filled.ExpandMore, null, tint = colors.onPrimary)
                 }
                 Box(
                     Modifier.size(44.dp).border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small).clickable(onClick = onShare),

@@ -35,8 +35,8 @@ object Routes {
 
 enum class TopLevel(val route: String, val pattern: String, val label: String, val icon: ImageVector) {
     Home(Routes.HOME, Routes.HOME, "Home", Icons.Outlined.Explore),
-    Search(Routes.SEARCH, Routes.SEARCH_PATTERN, "Search", Icons.Outlined.Search),
-    MyList(Routes.MY_LIST_BASE, Routes.MY_LIST, "My List", Icons.Outlined.VideoLibrary),
+    Search(Routes.SEARCH, Routes.SEARCH_PATTERN, "Discover", Icons.Outlined.Search),
+    MyList(Routes.MY_LIST_BASE, Routes.MY_LIST, "Library", Icons.Outlined.VideoLibrary),
     Friends(Routes.FRIENDS, Routes.FRIENDS, "Friends", Icons.Outlined.Group),
     Profile(Routes.PROFILE, Routes.PROFILE, "Profile", Icons.Outlined.Person),
 }
