@@ -1,0 +1,66 @@
+name: Supabase migrations
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/*.sql'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Production operation after disposable database tests
+        type: choice
+        options: [plan, apply, verify]
+        default: plan
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trackr-supabase-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-test-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL driver
+        run: sudo apt-get update -qq && sudo apt-get install -y python3-psycopg2
+      - name: Test baseline, upgrades, rollback and privacy
+        env:
+          TEST_PG_PORT: ${{ job.services.postgres.ports['5432'] }}
+        run: /usr/bin/python3 -B supabase/test_deploy.py
+
+  production:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: supabase-production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL driver
+        run: sudo apt-get update -qq && sudo apt-get install -y python3-psycopg2
+      - name: Check and migrate the Trackr project
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          MODE: ${{ inputs.mode || 'apply' }}
+        run: /usr/bin/python3 -B supabase/deploy.py "$MODE"
