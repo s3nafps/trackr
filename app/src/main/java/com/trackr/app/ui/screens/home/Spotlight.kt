@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,9 +23,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,12 +57,13 @@ internal fun Spotlight(
     val headerColor = if (signal) colors.onPrimary else colors.onBackground
     Row(
         Modifier.fillMaxWidth().background(if (signal) colors.primary else colors.background)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(start = 16.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             if (signal) "TRACKR" else "Trackr", Modifier.weight(1f),
-            style = MaterialTheme.typography.headlineLarge, color = headerColor,
+            style = if (signal) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
+            color = headerColor,
         )
         if (signal) {
             Text(
@@ -68,29 +72,32 @@ internal fun Spotlight(
             )
         }
         IconButton(onClick = onCalendar) {
-            Icon(Icons.Outlined.CalendarMonth, "Release calendar", tint = headerColor)
+            Icon(Icons.Outlined.CalendarMonth, "Release calendar", Modifier.size(20.dp), tint = headerColor)
         }
-        UserAvatar(avatarUrl, size = 34.dp, onClick = onProfile)
+        IconButton(onClick = onProfile, modifier = Modifier.semantics { contentDescription = "Profile" }) {
+            UserAvatar(avatarUrl, size = 30.dp)
+        }
     }
     if (item == null) return
     val ink = if (signal) Color.White else colors.onBackground
     val base = if (signal) Color(0xFF101016) else colors.background
     Box(
-        Modifier.fillMaxWidth().heightIn(min = if (signal) 288.dp else 324.dp)
+        Modifier.fillMaxWidth().heightIn(min = if (signal) 244.dp else 272.dp)
             .background(colors.primaryContainer).clickable(onClickLabel = "View details") { onOpen(item) },
         contentAlignment = Alignment.BottomStart,
     ) {
         AsyncImage(item.backdropUrl ?: item.posterUrl, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-            0f to Color.Transparent, 0.34f to base.copy(alpha = 0.1f),
+            0f to Color.Transparent, 0.25f to base.copy(alpha = 0.1f),
+            0.46f to base.copy(alpha = 0.64f),
             0.68f to base.copy(alpha = 0.89f), 1f to base,
         )))
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalAlignment = if (signal) Alignment.Start else Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Spacer(Modifier.height(106.dp))
+            Spacer(Modifier.height(72.dp))
             if (signal) {
                 Text(
                     "01  /  " + item.type.name, Modifier.background(colors.primary).padding(6.dp, 3.dp),
@@ -99,7 +106,7 @@ internal fun Spotlight(
             }
             Text(
                 if (signal) item.title.uppercase() else item.title, color = ink,
-                style = if (signal) MaterialTheme.typography.displayLarge else MaterialTheme.typography.displayMedium,
+                style = MaterialTheme.typography.displayMedium,
                 textAlign = if (signal) TextAlign.Start else TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
@@ -108,17 +115,37 @@ internal fun Spotlight(
                     .joinToString("  ·  "),
                 style = MaterialTheme.typography.bodyMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = { onOpen(item) }, shape = MaterialTheme.shapes.small) {
-                    Text(if (inList) "In library" else "View details")
-                    Spacer(Modifier.size(6.dp))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Keep the touch targets larger than the visible buttons.
+                Box(
+                    Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { onOpen(item) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        Modifier.clip(MaterialTheme.shapes.small).background(colors.primary)
+                            .heightIn(min = 34.dp).padding(horizontal = 14.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (inList) "In library" else "View details",
+                            style = MaterialTheme.typography.labelMedium, color = colors.onPrimary,
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(16.dp), tint = colors.onPrimary)
+                    }
                 }
                 if (!inList) {
-                    IconButton(
-                        onClick = { onAdd(item) },
-                        modifier = Modifier.background(ink.copy(alpha = 0.16f), MaterialTheme.shapes.small),
-                    ) { Icon(Icons.Filled.Add, "Add to library", tint = ink) }
+                    Box(
+                        Modifier.size(48.dp).clickable(role = Role.Button) { onAdd(item) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier.size(34.dp).background(ink.copy(alpha = 0.18f), MaterialTheme.shapes.small),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Filled.Add, "Add to library", Modifier.size(20.dp), tint = ink)
+                        }
+                    }
                 }
             }
         }

@@ -4,18 +4,21 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import com.trackr.app.ui.theme.AppStyle
-import com.trackr.app.ui.theme.LocalAppStyle
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,7 +26,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -52,6 +56,8 @@ import com.trackr.app.ui.screens.profile.ProfileScreen
 import com.trackr.app.ui.screens.profile.SettingsScreen
 import com.trackr.app.ui.screens.search.SearchScreen
 import com.trackr.app.ui.screens.calendar.CalendarScreen
+import com.trackr.app.ui.theme.AppStyle
+import com.trackr.app.ui.theme.LocalAppStyle
 
 /** Switch top-level tab. [restore] = false when the destination must honour fresh arguments (Explore / See all). */
 private fun NavHostController.goTop(route: String, restore: Boolean = true) = navigate(route) {
@@ -79,35 +85,17 @@ fun TrackrNavHost(
     }
     val entry by nav.currentBackStackEntryAsState()
     val dest = entry?.destination
-    val signal = LocalAppStyle.current == AppStyle.SIGNAL
-    val showBar = TopLevel.entries.any { t -> dest?.hierarchy?.any { it.route == t.pattern } == true }
+    val activeTab = TopLevel.entries.firstOrNull { tab ->
+        dest?.hierarchy?.any { it.route == tab.pattern } == true
+    }
 
     fun openDetail(item: MediaItem) = nav.navigate(Routes.detail(item.source.key, item.type.key, item.externalId))
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            if (showBar) Column {
-                HorizontalDivider(color = if (signal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
-                NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
-                    TopLevel.entries.forEach { item ->
-                        val selected = dest?.hierarchy?.any { it.route == item.pattern } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            modifier = if (selected && signal) Modifier.background(MaterialTheme.colorScheme.primary) else Modifier,
-                            onClick = { nav.goTop(item.route) },
-                            icon = { Icon(item.icon, item.label) },
-                            label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = Color.Transparent,
-                                selectedIconColor = if (signal) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                                selectedTextColor = if (signal) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                }
+            if (activeTab != null) {
+                TrackrBottomBar(activeTab) { nav.goTop(it.route) }
             }
         },
     ) { padding ->
@@ -115,7 +103,8 @@ fun TrackrNavHost(
         NavHost(
             nav,
             startDestination = Routes.HOME,
-            modifier = Modifier.padding(padding),
+            // Screens also handle system bars when rendered outside this scaffold.
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
             enterTransition = { fadeIn(fade) },
             exitTransition = { fadeOut(fade) },
             popEnterTransition = { fadeIn(fade) },
@@ -206,6 +195,39 @@ fun TrackrNavHost(
                 SharedListScreen(onBack = { nav.popBackStack() }, onOpenTitle = { openDetail(it) })
             }
             composable(Routes.ABOUT) { AboutScreen(onBack = { nav.popBackStack() }) }
+        }
+    }
+}
+
+@Composable
+internal fun TrackrBottomBar(activeTab: TopLevel, onSelect: (TopLevel) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val signal = LocalAppStyle.current == AppStyle.SIGNAL
+    Column(Modifier.background(colors.background).windowInsetsPadding(NavigationBarDefaults.windowInsets)) {
+        HorizontalDivider(color = if (signal) colors.primary else colors.outline)
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            TopLevel.entries.forEach { tab ->
+                val selected = tab == activeTab
+                val tint = when {
+                    !selected -> colors.onSurfaceVariant
+                    signal -> colors.onPrimary
+                    else -> colors.primary
+                }
+                Column(
+                    Modifier.weight(1f).heightIn(min = 56.dp)
+                        .background(if (selected && signal) colors.primary else colors.background)
+                        .selectable(selected, role = Role.Tab) { onSelect(tab) }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                ) {
+                    Icon(tab.icon, null, Modifier.size(20.dp), tint = tint)
+                    Text(
+                        tab.label, style = MaterialTheme.typography.labelSmall, color = tint,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

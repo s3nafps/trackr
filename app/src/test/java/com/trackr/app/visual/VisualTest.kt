@@ -101,6 +101,10 @@ import com.trackr.app.ui.theme.AppStyle
 import com.trackr.app.ui.components.StylePicker
 import com.trackr.app.ui.components.EpisodeBoard
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import com.trackr.app.ui.navigation.TopLevel
+import com.trackr.app.ui.navigation.TrackrBottomBar
 import androidx.compose.ui.test.onNodeWithContentDescription
 import com.trackr.app.ui.theme.TrackrTheme
 import org.junit.Rule
@@ -228,6 +232,21 @@ class VisualTest {
         rule.onNodeWithContentDescription("Episode S2 E4").assertDoesNotExist()
         rule.onNodeWithContentDescription("Episode S2 E2").performClick()
         org.junit.Assert.assertEquals(6, progress.value)
+    }
+
+    @Config(qualifiers = "w384dp-h824dp-xxhdpi")
+    @Test fun compactBottomTabs() {
+        val selected = mutableStateOf(TopLevel.Home)
+        rule.setContent {
+            TrackrTheme(style = AppStyle.SIGNAL) {
+                TrackrBottomBar(selected.value) { selected.value = it }
+            }
+        }
+        rule.onNodeWithText("Home").assertIsSelected().assertHeightIsEqualTo(56.dp)
+        TopLevel.entries.forEach { tab ->
+            rule.onNodeWithText(tab.label).assertHeightIsAtLeast(48.dp).performClick()
+            rule.onNodeWithText(tab.label).assertIsSelected()
+        }
     }
 
     @Test fun home() = shot("home") { HomeSample() }
