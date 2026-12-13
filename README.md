@@ -3,39 +3,52 @@
 [![CI](https://github.com/s3nafps/trackr/actions/workflows/ci.yml/badge.svg)](https://github.com/s3nafps/trackr/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/s3nafps/trackr?label=download)](https://github.com/s3nafps/trackr/releases/latest)
 
-Trackr is an Android app for keeping track of the movies, TV shows and anime you watch, together with a small group of
-friends. Log what you're watching, rate it, tick off episodes, and see what your friends are up to. Movies and TV come from
-TMDB, anime from AniList, and everything syncs through Supabase, so your list works offline and follows you across devices.
-
-Kotlin · Jetpack Compose (Material 3, near-monochrome) · Hilt · Room · WorkManager ·
-Supabase (Auth + Postgres/RLS) · TMDB (REST) · AniList (GraphQL).
+Trackr helps you keep track of movies, TV shows and anime on Android. Pick up where you left off,
+find something to watch tonight or plan a movie night with friends. Your library works offline
+and syncs across devices.
 
 ## Download
-Get the latest APK from **[Releases](https://github.com/s3nafps/trackr/releases/latest)** (Android 8.0+), open it on your
-phone and allow the install when Android asks. Sign-in uses Google; while the OAuth consent screen is in *Testing* mode
+
+[Download the latest APK](https://github.com/s3nafps/trackr/releases/latest) for Android 8.0 or newer.
+Open it on your phone and allow the install when Android asks. While Google sign-in is in testing,
 only accounts added as test users can sign in.
 
 ## Screenshots
 
-<p>
-  <img src="docs/screenshots/home.png" width="200" alt="Home with upcoming library releases and new movies">
-  <img src="docs/screenshots/caught_up_sheet.png" width="200" alt="TV tracking sheet showing Caught up">
-  <img src="docs/screenshots/update_dialog.png" width="240" alt="Update dialog with release notes and download button">
-</p>
-<p>
-  <img src="docs/screenshots/login.png" width="200" alt="Login">
-  <img src="docs/screenshots/search.png" width="200" alt="Discover and Trending in Search">
-  <img src="docs/screenshots/detail.png" width="200" alt="Details">
-</p>
-<p>
-  <img src="docs/screenshots/detail_airing.png" width="200" alt="Details with airing info">
-  <img src="docs/screenshots/mylist.png" width="200" alt="My List">
-  <img src="docs/screenshots/friends.png" width="200" alt="Friends activity">
-  <img src="docs/screenshots/friend_profile.png" width="200" alt="Friend profile">
-  <img src="docs/screenshots/profile.png" width="200" alt="Profile and stats">
+Switch between **Cinema** and **Signal** in Settings. Tap any thumbnail to open the full screenshot.
+
+### Cinema
+
+Pick up an episode on Home, browse your library by poster or open a movie to rate it and watch the trailer.
+
+<p align="center">
+  <a href="docs/screenshots/cinema-home.webp"><img src="docs/screenshots/thumbs/cinema-home.webp" width="32%" alt="Cinema Home with Arcane, episodes in progress and tonight’s pick"></a>
+  <a href="docs/screenshots/cinema-library.webp"><img src="docs/screenshots/thumbs/cinema-library.webp" width="32%" alt="Cinema Library with nine shows in a poster grid"></a>
+  <a href="docs/screenshots/cinema-detail.webp"><img src="docs/screenshots/thumbs/cinema-detail.webp" width="32%" alt="Dune Part Two with a personal rating, synopsis and trailer in Cinema"></a>
 </p>
 
-_Rendered headlessly with fake sample data (Robolectric + Roborazzi), so poster images appear as placeholders._
+### Signal
+
+See what’s on deck, check episode progress on each ticket and explore the picks in Discover.
+
+<p align="center">
+  <a href="docs/screenshots/signal-home.webp"><img src="docs/screenshots/thumbs/signal-home.webp" width="32%" alt="Signal Home with Chainsaw Man and two shows on deck"></a>
+  <a href="docs/screenshots/signal-library.webp"><img src="docs/screenshots/thumbs/signal-library.webp" width="32%" alt="Signal Library with ticket-style rows and episode progress bars"></a>
+  <a href="docs/screenshots/signal-discover.webp"><img src="docs/screenshots/thumbs/signal-discover.webp" width="32%" alt="Signal Discover with genre filters and Blade Runner 2049 featured"></a>
+</p>
+
+### Watching with friends
+
+Trade recommendations, build a shared list for Movie Night and share your year in review.
+
+<p align="center">
+  <a href="docs/screenshots/cinema-friends.webp"><img src="docs/screenshots/thumbs/cinema-friends.webp" width="32%" alt="Friends feed with recommendations, ratings and reactions"></a>
+  <a href="docs/screenshots/signal-shared.webp"><img src="docs/screenshots/thumbs/signal-shared.webp" width="32%" alt="Friday movie night watchlist with six films from three friends"></a>
+  <a href="docs/screenshots/cinema-review.webp"><img src="docs/screenshots/thumbs/cinema-review.webp" width="32%" alt="Year in review with favorite titles and a monthly viewing chart"></a>
+</p>
+
+_Screenshots use sample accounts and artwork from [TMDB](https://www.themoviedb.org/).
+This product uses the TMDB API but is not endorsed or certified by TMDB._
 
 ## Features
 - **Discover & search**: continue watching, a "For You" row of recommendations based on what you rated highly,
@@ -69,6 +82,10 @@ _Rendered headlessly with fake sample data (Robolectric + Roborazzi), so poster 
 - The [Supabase workflow](supabase/README.md) deploys the Movie Night migration for votes, schedules, episode discussions and shared profile choices. The migration adds tables and policies without changing existing list entries. Run `supabase/tests/movie_night_test.sql` on a disposable instance to check membership, privacy and ownership. It rolls back on success.
 
 ## Setup
+
+Trackr uses Kotlin, Jetpack Compose (Material 3), Hilt, Room and WorkManager. Supabase handles
+authentication and sync. TMDB supplies movie and TV data, and AniList supplies anime data.
+
 Requirements: JDK 17, Android SDK (platform 35, build-tools 35). `export ANDROID_HOME=/path/to/sdk`.
 
 1. Create `local.properties` (gitignored) next to `settings.gradle.kts`:
