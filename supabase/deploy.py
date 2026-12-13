@@ -58,7 +58,12 @@ def check_baseline(cur):
            and to_regprocedure('public.are_friends(uuid,uuid)') is not null
            and to_regprocedure('public.delete_account()') is not null
            and to_regprocedure('public.social_notifications(timestamptz)') is not null
-           and exists (select from pg_proc where oid = to_regprocedure('public.my_profile()') and proretset)
+           and exists (
+               select from pg_proc where oid = to_regprocedure('public.my_profile()')
+                 and prorettype = to_regtype('public.profiles') and prosecdef
+                 and has_function_privilege('authenticated', oid, 'execute')
+                 and not has_function_privilege('anon', oid, 'execute')
+           )
            and (select count(*) from information_schema.columns where table_schema = 'public'
                 and table_name = 'list_entries' and column_name in ('notify','completed_at','rewatch_count')) = 3
     """)

@@ -47,6 +47,17 @@ class Deployment(unittest.TestCase):
                 if version <= BASELINE:
                     cur.execute(path.read_text())
         deploy(db, "plan", files)
+        # Production still has the single-profile RPC. ProfileRepository supports both formats.
+        with db, db.cursor() as cur:
+            cur.execute("drop function public.my_profile()")
+            cur.execute(files["20261009000001"].read_text())
+        deploy(db, "plan", files)
+        with db, db.cursor() as cur:
+            cur.execute("grant execute on function public.my_profile() to anon")
+        with self.assertRaises(Stop):
+            deploy(db, "plan", files)
+        with db, db.cursor() as cur:
+            cur.execute(files["20261101000001"].read_text())
         with self.assertRaises(Stop):
             deploy(db, "verify", files)
         with tempfile.TemporaryDirectory() as tmp:
